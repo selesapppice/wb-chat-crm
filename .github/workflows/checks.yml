@@ -1,0 +1,62 @@
+name: CRM checks
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crm-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_MODE: demo
+  DATABASE_URL: 'sqlite:///:memory:'
+  PYTHONUTF8: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  crm:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip check
+      - run: python -m ruff check .
+      - run: node tests/test_chat_recovery_ui.cjs
+      - run: node tests/test_drawer_note_race.cjs
+      - run: node tests/test_frontend_pagination.cjs
+      - run: python -m playwright install chromium
+      - run: python -m pytest -q --tb=short
+        env:
+          CRM_PANEL_ROOT: ${{ runner.temp }}
+      - run: python tools/package_release.py
+        env:
+          WBCRM_RELEASE_DIRECTORY: ${{ runner.temp }}
+
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest -q --tb=short tests/test_local_api_tokens.py tests/test_audit_regressions.py tests/test_case_write_quota.py tests/test_package_release.py
+        env:
+          CRM_PANEL_ROOT: ${{ runner.temp }}
