@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>База временно недоступна · CRM</title>
+  <link rel="stylesheet" href="/static/operations.css?v={{ static_revision }}-tabs-1216-2">
+  <link rel="stylesheet" href="/static/admin-titles.css?v={{ static_revision }}">
+</head><body>
+  <header class="ops-top"><span class="ops-brand"><i aria-hidden="true"></i>CRM поддержки</span></header>
+  <main><section class="panel database-unavailable">
+    <h1>Локальная база CRM сейчас недоступна</h1>
+    {% if request.method == 'GET' %}
+      <a href="">Попробовать открыть страницу снова</a>
+    {% else %}
+      <a href="/">Открыть CRM</a>
+    {% endif %}
+  </section></main>
+</body></html>

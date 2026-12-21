@@ -1,0 +1,102 @@
+/* Both shells reserve one icon column. The wider rail paints above the workspace. */
+.app-shell:has(> .rail) {
+  --rail-size:64px;
+  display:grid;
+  grid-template-columns:var(--rail-size) minmax(0,1fr);
+}
+.app-shell > .rail:is(:has(.rail-nav),:has(#settingsButton)) {
+  container:crm-rail / inline-size;
+  z-index:20;
+  padding-inline:6px;
+  overflow-x:clip;
+  width:var(--rail-size);
+  --rail-wide:min(236px,calc(100vw - 12px));
+  --rail-shadow:8px 0 24px rgba(30,23,67,.12);
+}
+.app-shell > .rail:has(:is(.rail-button,.rail-nav > a,.rail-nav > button,#crmLogout):focus-visible) {
+  width:var(--rail-wide);
+  box-shadow:var(--rail-shadow);
+}
+/* Hover changes only the overlay. Keep it out of page scroll anchoring. */
+.app-shell > .rail:is(:has(.rail-nav),:has(#settingsButton)):has(.rail-nav) {
+  position:fixed;
+  inset:0 auto auto 0;
+  overflow-anchor:none;
+}
+.app-shell > .rail + .workspace { grid-column:2; }
+@media (hover:hover) and (pointer:fine) {
+  .app-shell > .rail:is(:has(.rail-nav),:has(#settingsButton)):hover {
+    width:var(--rail-wide);
+    box-shadow:var(--rail-shadow);
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .app-shell > .rail {transition:width .16s ease, box-shadow .16s ease}
+}
+.app-shell > .rail .brand {justify-content:start;padding:0 7px;gap:12px;overflow:hidden}
+.app-shell > .rail :is(.rail-label,.rail-section-label,.rail-foot) {display:none}
+.app-shell > .rail .rail-nav {align-items:stretch}
+.app-shell > .rail .rail-nav #teamNav {gap:0}
+.app-shell > .rail :is(.rail-button,.rail-nav>a,.rail-nav>button) {
+  width:100%;
+  justify-content:start;
+  padding:0 14px 0 15px;
+  gap:0;
+  position:relative;
+  min-height:46px;
+}
+.app-shell > .rail :is(.rail-button,.rail-nav>a,.rail-nav>button)>span,
+.app-shell > .rail:is(:has(.rail-nav),:has(#settingsButton)) .brand strong {
+  display:block;
+  width:0;
+  overflow:hidden;
+  opacity:0;
+}
+.app-shell > .rail:is(:has(.rail-nav),:has(#settingsButton)) .crm-account {justify-content:start;padding:10px 0 0 4px;gap:0;border-color:var(--line,var(--ws-border,#e6e8ef))}
+.app-shell > .rail:is(:has(.rail-nav),:has(#settingsButton)) .crm-account > div {display:none}
+.app-shell > .rail:is(:has(.rail-nav),:has(#settingsButton)) .crm-account #crmLogout {order:-1;width:44px;height:44px}
+.app-shell > .rail .crm-account small {color:var(--muted,var(--ws-muted,#686f85))}
+.app-shell > .rail .rail-profile {padding-inline:7px;overflow:hidden}
+.app-shell > .rail .rail-profile span {display:none}
+.app-shell > .rail :is(#operationsNav,.rail-button,.rail-nav>a,.rail-nav>button) :is([data-saved-unread],[data-ops-badge]):not([hidden]) {
+  position:absolute;
+  right:0;
+  top:-5px;
+  margin:0;
+  border:1.5px solid var(--rail-tone,var(--surface,var(--ws-surface,#fff)));
+  padding:0 4px 1px;
+  min-width:18px;
+  height:18px;
+  font-size:10px;
+  pointer-events:none;
+}
+@container crm-rail (width < 195px) {
+  .app-shell > .rail :is(#operationsNav,.rail-button,.rail-nav>a,.rail-nav>button) :is([data-ops-badge],[data-saved-unread])[data-compact="99+"]:not([hidden]) {
+    font-size:0;
+  }
+  .app-shell > .rail :is([data-ops-badge],[data-saved-unread])[data-compact="99+"]::after {
+    content:attr(data-compact);
+    font-size:10px;
+  }
+}
+@container crm-rail (width >= 195px) {
+  .app-shell > .rail :is(.rail-button,.rail-nav>a,.rail-nav>button)>span,
+  .app-shell > .rail:is(:has(.rail-nav),:has(#settingsButton)) .brand strong {
+    width:auto;
+    opacity:1;
+    overflow-wrap:anywhere;
+  }
+  .app-shell > .rail :is(.rail-button,.rail-nav>a,.rail-nav>button)>span {margin-left:12px}
+  .app-shell > .rail #teamNav span {display:block}
+  .app-shell > .rail:is(:has(.rail-nav),:has(#settingsButton)) .crm-account > div {display:grid;margin-left:5px}
+  .app-shell > .rail .rail-profile span {display:inline}
+  .app-shell > .rail :is(#operationsNav,.rail-button,.rail-nav>a,.rail-nav>button) :is([data-saved-unread],[data-ops-badge]):not([hidden]) {
+    position:static;
+    margin-left:auto;
+    height:21px;
+    min-width:21px;
+    border:0;
+    padding-inline:6px;
+    font-size:11px;
+  }
+}

@@ -1,0 +1,15 @@
+.rail:has(.crm-account){overflow-y:auto;scrollbar-width:thin}
+.rail:has(.crm-account)>.rail-button{flex-shrink:0}
+.rail-nav #teamNav{gap:10px}
+.rail-nav #teamNav svg{width:21px;height:21px;flex:none}
+.crm-account{display:flex;gap:6px;align-items:center;justify-content:space-between;border-top:1px solid var(--border,#e6e8ef);margin-top:14px;padding:14px 7px 0}
+.rail-nav~.crm-account{margin-top:auto}
+.crm-account>div{min-width:0;display:grid;gap:3px}
+.crm-account strong,.crm-account small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.crm-account strong{font-size:14px;font-weight:650}
+.crm-account small{color:var(--muted,#777b8e);font-size:12px}
+.crm-account button{flex:none;width:36px;height:36px;display:grid;place-items:center;padding:0;background:none;border:0;color:inherit;border-radius:10px;cursor:pointer}
+.crm-account button:hover{background:#f1edff;color:#6732dc}
+.crm-account svg{width:20px;height:20px}
+@media(max-width:1050px){.rail:has(#settingsButton) .crm-account>div{display:none}.rail:has(#settingsButton) .crm-account{padding:10px 0 0;justify-content:center}}
+@media(max-width:800px){.rail-nav~.crm-account>div,.rail-nav #teamNav span{display:none}.rail-nav~.crm-account{padding:10px 0 0;justify-content:center}.rail-nav #teamNav{gap:0}}

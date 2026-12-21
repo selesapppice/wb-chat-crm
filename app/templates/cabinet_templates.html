@@ -1,0 +1,10 @@
+  <dialog id="questionTemplates" aria-labelledby="questionTemplateHeading">
+    <header><div><h2 id="questionTemplateHeading">Шаблоны для вопросов</h2><p data-template-account></p></div>
+      <button type="button" class="qt-close" data-qt-close aria-label="Закрыть"><svg class="action-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button></header>
+    <p data-template-status role="status"></p>
+    <div class="qt-list" data-question-template-list></div>
+    <details data-template-create hidden><summary>Добавить шаблон</summary>
+      <form><label>Название<input name="title" maxlength="40" required></label>
+        <label>Текст ответа<textarea name="text" rows="3" maxlength="1000" required></textarea></label>
+        <button type="submit">Сохранить для кабинета</button></form></details>
+  </dialog>

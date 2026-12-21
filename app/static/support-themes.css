@@ -1,0 +1,136 @@
+/* Three optional light surfaces. The standard light and dark themes keep their own palettes. */
+.theme-options .style-chip {
+  inline-size:36px; block-size:34px; display:block; border:1px solid #d5d8e6; border-radius:8px;
+  background:linear-gradient(to right, var(--strip) 24%, transparent 24%),
+    linear-gradient(var(--tint), var(--tint)) 90% 25% / 56% 22% no-repeat,
+    linear-gradient(var(--chip), var(--chip)) 90% 76% / 40% 22% no-repeat,var(--tile,#fff);
+}
+[data-theme-choice="light"] {--strip:#e6e8f3;--chip:#6b41df;--tint:#eeeafe}
+[data-theme-choice="dark"] {--strip:#161828;--chip:#9974ff;--tint:#4c506d;--tile:#292d42}
+[data-theme-choice="dota"] {--strip:#aa2c33;--chip:#ca4b51;--tint:#572832;--tile:#29191d}
+[data-theme-choice="elden"] {--strip:#59431e;--chip:#d0aa5a;--tint:#574b35;--tile:#2c271f}
+[data-theme-choice="line"] {--strip:#f5f4fc;--chip:#6842da;--tint:#e4defa}
+[data-theme-choice="lilac"] {--strip:#e7dcff;--chip:#7643c9;--tint:#f6e8fa}
+[data-theme-choice="berry"] {--strip:#282947;--chip:#4b4aaa;--tint:#dce7ff}
+.theme-options button {scroll-margin-block:6px}
+.theme-options button:focus-visible {outline:3px solid var(--primary);outline-offset:2px}
+html[data-theme="line"] {
+ --primary:#6240ce;--primary-dark:#5130af;--primary-2:#9275e1;--bg:#f7f8fb;--soft:#f7f8fb;
+ --violet-soft:#f0edff;--line:#e4e6ed;--line-strong:#ced2df;--text:#161727;
+ --muted:#585e70;--muted-2:#686b7b;--canvas:#fafbfe;--own:#ede9ff;--own-ink:#262140;--quiet:#575677;
+ --radius:9px;--lift:none;--rail-tone:#fff;
+}
+html[data-theme="lilac"] {
+ --primary:#7140cb;--primary-dark:#5926a9;--primary-2:#a484e2;--bg:#f7f4fd;--soft:#f9f7fe;
+ --violet-soft:#eee6ff;--line:#e7e1f1;--line-strong:#cfc4e5;--text:#251e37;
+ --muted:#615972;--muted-2:#6c627e;--canvas:radial-gradient(ellipse at 92% 9%,#fceef8 0%,transparent 60%),linear-gradient(125deg,#ede9fc,#f2effc);
+ --own:linear-gradient(125deg,#7041c3,#6435b6);--own-ink:#fff;--quiet:#f4ebff;
+ --radius:16px;--lift:0 3px 12px #50307f0b;--rail-tone:#faf8ff;
+}
+html[data-theme="berry"] {
+ --primary:#5048bc;--primary-dark:#393898;--primary-2:#7b79cc;--bg:#f4f6fb;--soft:#f5f7fc;
+ --violet-soft:#e9edff;--line:#dfe4f1;--line-strong:#c6cfe3;--text:#161a30;
+ --muted:#505b74;--muted-2:#626c82;--canvas:#edf1fa;--own:#dce5ff;--own-ink:#191f41;--quiet:#455077;
+ --radius:12px;--lift:0 1px 3px #1427540d;--rail-tone:#262744;
+}
+html:is([data-theme="line"],[data-theme="lilac"],[data-theme="berry"]) {
+ --surface:white;--ws-surface:#fff;--ws-surface-alt:var(--soft);--ws-text:var(--text);--ws-muted:var(--muted);
+ --ws-border:var(--line);--ws-accent:var(--primary);--green:#17704e;--blue:#2850af;--red:#b22343;--orange:#9a5312;
+ background:var(--bg);color:var(--text);
+}
+:is([data-theme="line"],[data-theme="lilac"],[data-theme="berry"]) .app-shell {
+ font-family:"Segoe UI",system-ui,sans-serif;
+ & .rail {background:var(--rail-tone);border-color:var(--line)}
+ & .rail :is(.rail-button,.rail-link) {color:var(--muted);border-radius:var(--radius)}
+ & .rail :is(.rail-button,.rail-link):is(.active,[aria-current="page"],:hover) {background:var(--violet-soft);color:var(--primary-dark)}
+ & .rail :is(.rail-label,.rail-section-label) {color:var(--muted);font-weight:600;letter-spacing:.085em}
+ & .brand-mark, & [data-saved-unread], & .chat-top .unread, & .cabinet-tab.active .cabinet-tab-count {background:var(--primary);color:white}
+ & .brand strong {font-weight:650;letter-spacing:-.02em}
+ & .cabinet-tab.active {box-shadow:inset 0 3px var(--primary)}
+ & .cabinet-tab:not(.active) .cabinet-tab-count {background:var(--violet-soft);color:var(--primary-dark)}
+ & .inbox-title span, & .chat-avatar, & .buyer-avatar {color:var(--primary-dark);background:var(--violet-soft);font-weight:650}
+ & .chat-card.active .chat-avatar {background:var(--primary);color:white}
+ & .chat-card {border-radius:var(--radius)}
+ & .chat-top strong, & .buyer-line h2, & .inbox-title {font-weight:650;letter-spacing:-.015em}
+ & :is(.chat-top time,.chat-meta,.chat-account,.buyer-info p,.chat-preview,.history-label,.bubble footer) {color:var(--muted)}
+ & .conversation {background:var(--bg)}
+ & .messages {background:var(--canvas)}
+ & .messages .bubble {background:white;color:var(--text);border-color:var(--line);border-radius:4px var(--radius) var(--radius);box-shadow:var(--lift)}
+ & .messages .seller .bubble {background:var(--own);color:var(--own-ink);border-color:transparent;border-radius:var(--radius) 4px var(--radius) var(--radius)}
+ & .messages .bubble p {line-height:1.48}
+ & .messages .seller .bubble :is(p,a) {color:var(--own-ink)}
+ & .messages .seller .bubble :is(footer,time) {color:var(--quiet)}
+ & .chat-summary-item {border-radius:var(--radius);background:var(--soft);border-color:var(--line)}
+ & .chat-summary-item:hover, & .filters button:hover {border-color:var(--primary)}
+ & .chat-summary-item strong {color:var(--primary-dark);font-weight:650}
+ & .conversation-actions button {border-radius:min(11px,var(--radius));font-weight:600}
+ & .conversation-actions #orderButton {background:var(--primary);border-color:var(--primary);color:#fff}
+ & .conversation-actions #orderButton:hover {background:var(--primary-dark)}
+ & .chat-report-action small {color:var(--muted)}
+ & .conversation-context #askProductAI {background:var(--surface);border-color:var(--line);color:var(--primary-dark)}
+ & .filters button.active {background:var(--violet-soft);color:var(--primary-dark)}
+ & .filters button.active em {background:var(--primary);color:#fff}
+ & .metric, & .panel {border-radius:var(--radius);box-shadow:var(--lift)}
+ & :is(button,input,summary,select,textarea,a):focus-visible {outline:2px solid var(--primary);outline-offset:1px}
+}
+html[data-theme="line"] .app-shell {
+ & .chat-card.active {box-shadow:inset 3px 0 var(--primary)}
+ & .conversation-context .chat-summary-item:not(:hover) {background:white;border-color:transparent;border-radius:0;border-left:2px solid var(--line)}
+ & .rail .rail-button.active {box-shadow:inset 3px 0 var(--primary)}
+ & .cabinet-global-head .cabinet-tab {background:none;border-color:transparent;box-shadow:none;border-radius:0}
+ & .cabinet-global-head .cabinet-tab.active {box-shadow:inset 0 -3px var(--primary)}
+ & .quick-note {background:white}
+}
+html[data-theme="lilac"] .app-shell {
+ & .rail .rail-button.active {color:var(--primary-dark);background:#e8dcff}
+ & .chat-card:not(.active):nth-child(3n+2) .chat-avatar {color:#3159a3;background:#e4edff}
+ & .chat-card:not(.active):nth-child(3n+3) .chat-avatar {color:#935075;background:#fbe6f2}
+ & .chat-card.active {background:linear-gradient(105deg,#ede6ff,#f7edfc)}
+ & .chat-summary-item {background:var(--soft)}
+ & .conversation-actions button, & .template-row button, & .filters button, & .filters summary {border-radius:20px}
+ & .bubble {padding-inline:16px}
+ & .chat-list .chat-card:hover {box-shadow:0 0 0 1px var(--line-strong) inset}
+ & .cabinet-tab.active {border-radius:15px 15px 0 0}
+ & .cabinet-picker-trigger, & .sync-button, & .refresh-button {border-radius:20px}
+}
+html[data-theme="berry"] .app-shell {
+ & .rail {--nav-cut:#252644;--muted:#c0c6e8;--muted-2:#bdc2dd;--text:#fff;--line:#464663;--ws-text:#fff;--ws-muted:#c6cce3;--ws-border:#464663;color:white}
+ & .rail :is(.rail-button,.rail-link,.rail-nav>a,.rail-nav>button):is(.active,[aria-current="page"],:hover,:focus-visible) {background:#494975;color:white}
+ & .rail [data-saved-unread] {background:#dadbff;color:#292452}
+ & .rail :is(.brand-mark,.profile) {background:#9682ff;color:white}
+ & .rail :is(.brand strong, #crmLogout, .account-footer strong) {color:white}
+ & .rail :focus-visible {outline-color:white}
+ & .chat-summary-item {background:#fff}
+ & .chat-card.active {box-shadow:inset 3px 0 var(--primary)}
+ & .messages .seller .bubble {border-color:#cdd8f6}
+}
+@media(min-width:1051px){
+ html[data-theme="line"] .inbox .chat-card {padding-block:10px}
+ html[data-theme="line"] .chat-card .chat-preview {margin-block:4px 2px}
+ html[data-theme="line"] .chat-card .chat-meta {margin-top:0}
+}
+
+.theme-options button[data-theme-choice] {grid-template-columns:36px minmax(0,1fr);height:auto;min-height:84px;gap:12px}
+.theme-options button[data-theme-choice] b {font-size:15px;line-height:1.28}
+.theme-options button[data-theme-choice] small {font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.theme-options .style-chip {box-sizing:border-box}
+.theme-options svg {justify-self:center}
+@media (max-width:760px) {
+  .theme-options:not(.developer-theme-options) {grid-template-columns:minmax(0,1fr)}
+  .theme-options button[data-theme-choice] {min-height:66px;padding:10px 12px}
+}
+
+/* Never advertise report access to a chat-only user. */
+html[data-reports="no"] :is(.chat-report-action,#missingReportQuick,label:has([name="report_filter"])) {display:none!important}
+
+#settingsModal footer [data-close], #reportModal #toggleReportExclusion {
+ font-size:14px;min-height:40px;height:auto;line-height:1.35;padding:9px 16px;max-width:100%;white-space:normal;
+}
+@media (max-width:760px) and (max-height:650px) {
+  #settingsModal {padding-block:6px}
+  #settingsModal .settings-modal {height:calc(100dvh - 12px);max-height:calc(100dvh - 12px)}
+  #settingsModal .settings-modal > header p, #settingsModal [data-settings-panel=appearance] > p {display:none}
+  #settingsModal .settings-modal > :is(header,footer) {padding:6px 12px}
+  #settingsModal .settings-content {padding:10px 12px}
+  #settingsModal .theme-options button[data-theme-choice] {min-height:62px;padding:8px 10px}
+}

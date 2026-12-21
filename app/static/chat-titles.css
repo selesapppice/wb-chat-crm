@@ -1,0 +1,213 @@
+/* Chat headings use the current theme's text and action colours. */
+#dialogListTitle,
+#buyerName,
+#orderTitle,
+#reportTitle,
+#settingsTitle,
+#askProductTitle {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.24;
+  letter-spacing: -.015em;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+#dialogListTitle { font-size: 26px; }
+#buyerName {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+}
+#chatReportStatus,
+#askProductAI #chatConsultantHint { font-size: 12px; line-height: 1.35; }
+#settingsModal .settings-modal > header { align-items: center; }
+:is(#orderDrawer, #reportModal, #askProductModal) header > div { min-width: 0; }
+:is(#orderDrawer, #reportModal, #askProductModal) header p {
+  margin-top: 5px;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#orderDrawer .drawer-body h3,
+#settingsModal .settings-panel > h3,
+#reportOperationsTitle, #reportFollowTitle {
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+}
+#orderDrawer .drawer-body h3 { margin-block: 0 10px; }
+#orderDrawer #drawerProduct { margin-block: 4px; }
+#orderDrawer #drawerProductSource {
+  display: block;
+  line-height: 1.35;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#orderDrawer .drawer-tabs button,
+#orderDrawer .drawer-body summary,
+#settingsModal .settings-content summary,
+#reportOperationFormTitle, #reportModal summary {
+  font-size: 15px;
+  line-height: 1.35;
+}
+#orderSyncDetails { margin-block: 12px; }
+#orderDrawer .drawer-tabs button { padding-inline: 2px; }
+#orderDrawer #drawerArticle, #askProductModal .ask-product-body > p { font-size: 13px; }
+#reportModal .report-body { padding-inline: 20px; }
+#reportModal #reportContext { max-block-size: 4lh; }
+#reportModal .report-section-head { gap: 12px; }
+#reportModal .report-section-head h3 { margin-top: 0; }
+
+#askProductModal .ask-product-body > button,
+#askProductModal footer button {
+  font-size: 14px;
+  line-height: 1.3;
+  min-height: 40px;
+  height: auto;
+  border-radius: 9px;
+  padding: 8px 12px;
+}
+#askProductModal footer { display: flex; gap: 8px; flex-wrap: wrap; }
+#saveAiDraft {
+  color: white;
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  #dialogListTitle { font-size: 21px; }
+  #buyerName { font-size: 17px; }
+  #conversationContent .buyer-info p {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 3px;
+    font-size: 13px;
+    gap: 1px 6px;
+  }
+  #conversationContent .buyer-info p i { display: none; }
+  #conversationContent .buyer-info p span { overflow: hidden; text-overflow: ellipsis; }
+  #orderDrawer .drawer-tabs {
+    grid-template-columns: 1fr 1.23fr 1fr .9fr 1.25fr;
+    padding: 4px 6px 0;
+  }
+  #orderDrawer .drawer-tabs button { font-size: 14px; }
+  #orderDrawer .drawer-body { padding: 14px; }
+  #orderDrawer .product-card { gap: 10px; padding: 12px; grid-template-columns: 58px minmax(0, 1fr); }
+  #orderDrawer .product-media { width: 58px; height: 72px; }
+  :is(#reportModal, #askProductModal) { padding-inline: 8px; }
+  :is(#reportModal, #askProductModal) > .modal { width: 100%; }
+  :is(#orderDrawer, #reportModal, #askProductModal) header { padding: 14px; gap: 8px; }
+  #reportModal .report-body { padding: 14px; }
+  #askProductModal footer { padding-inline: 12px; }
+}
+@media (max-height: 480px) {
+  #reportModal #reportContext { max-block-size: 2lh; }
+  :is(#reportModal, #askProductModal, #orderDrawer) header { padding-block: 10px; }
+}
+
+/* Reserve room for messages before sizing the scrollable notes and reply area.
+   The header can grow by one or two lines with the buyer and cabinet names. */
+@media (max-width: 760px) and (min-height: 520px) {
+  #conversationContent.conversation-content:not(.hidden) {
+    grid-template-rows: max-content max-content minmax(120px, 1fr) minmax(96px, max-content);
+  }
+  #conversationContent > .composer { max-height: 40dvh; }
+}
+
+/* The selected light conversation style is independent of the menu palette. */
+html:not([data-theme="dark"],[data-theme="elden"],[data-theme="dota"]) .app-shell #messages {
+  background:#fafbfe;
+  & .bubble {
+    color:#161727; background:white; border:1px solid #e4e6ed;
+    border-radius:4px 9px 9px; box-shadow:none;
+  }
+  & .seller .bubble {
+    color:#262140; background:#ede9ff; border-color:transparent;
+    border-radius:9px 4px 9px 9px;
+  }
+  & .seller .bubble :is(p,a) {color:#262140}
+  & .bubble p {line-height:1.48}
+  & .bubble :is(time,footer) {color:#575677}
+}
+
+/* One entry to the order drawer, with separate return and review shortcuts. */
+#conversationContent .conversation-head {
+  min-height:0;
+  padding-block:14px 8px;
+  border-bottom:0;
+  align-items:center;
+}
+#conversationContent .buyer-line {display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+#conversationContent .buyer-info {min-width:0}
+#conversationContent #chatReportStatus {
+  display:block; font-size:12px; font-weight:500; line-height:1.28; color:var(--muted);
+  max-width:100%; overflow-wrap:anywhere; margin:0;
+}
+html[data-reports="no"] #conversationContent #chatReportStatus,
+#conversationContent #chatReportStatus:is([data-state="missing"],[data-state=""],:empty) {display:none}
+#conversationContent #chatReportStatus:is([data-state="draft"],[data-state="follow-up"]) {
+  color:var(--action-ink); background:var(--action-surface); border-radius:6px; padding:3px 7px;
+}
+#conversationContent .conversation-actions {align-items:center; row-gap:0}
+#conversationContent .conversation-actions :is(#reportButton,#orderButton) {
+  display:inline-flex; align-items:center; justify-content:center;
+  height:40px; min-height:40px; min-width:0; gap:7px; padding:0 14px; margin:0;
+  font:600 14px/1.2 "Segoe UI",sans-serif; border-radius:10px; white-space:nowrap;
+  background:var(--surface); border:1px solid var(--line); color:var(--text); box-shadow:none;
+}
+#conversationContent .conversation-actions #orderButton {
+  background:var(--action-hover); color:var(--action-ink); border-color:transparent;
+}
+#conversationContent .conversation-context {
+  display:flex; flex-flow:row nowrap; align-items:center; gap:4px; min-width:0;
+  min-height:0; padding-block:0 8px; border-top:0;
+  border-bottom:1px solid var(--line); background:var(--surface);
+}
+#conversationContent .conversation-context [hidden] {display:none!important}
+#conversationContent .conversation-context :is(button.chat-summary-item,#askProductAI) {
+  position:relative; flex:none; width:auto; display:inline-flex; flex-direction:row;
+  justify-content:center; align-items:center; gap:7px; margin:0; padding:0 10px;
+  border:0; background:transparent; color:var(--muted); box-shadow:none; border-radius:9px;
+  min-height:36px; height:36px; font:600 14px/1.2 "Segoe UI",sans-serif;
+  white-space:nowrap; text-align:center;
+}
+#conversationContent .conversation-context button strong {color:inherit; font:inherit}
+#conversationContent .conversation-context #askProductAI {margin-inline-start:auto; color:var(--action-ink)}
+#conversationContent :is(.conversation-context,#orderButton) svg {flex:none; height:17px;width:17px;fill:currentColor}
+@container chat-thread (max-width:555px) {
+  #conversationContent .conversation-head {display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px}
+  #conversationContent .conversation-actions {grid-column:1/-1;margin:0}
+}
+@media (max-width:760px) {
+  #conversationContent .conversation-head {padding-block:9px 5px}
+  #conversationContent .conversation-context {padding:0 8px 5px; gap:2px}
+  #conversationContent .conversation-context :is(button.chat-summary-item,#askProductAI) {font-size:13px;gap:5px;height:40px;padding-inline:7px}
+}
+@media (max-width:600px) {
+  #conversationContent .conversation-actions {width:100%; grid-template-columns:repeat(2,minmax(0,1fr))}
+  #conversationContent .conversation-actions :is(#orderButton,#reportButton){padding-inline:6px; font-size:13px}
+  html[data-reports="no"] #conversationContent .conversation-actions {grid-template-columns:1fr}
+}
+@media (max-width:355px) {
+  #conversationContent .conversation-context :is(button.chat-summary-item,#askProductAI) {padding-inline:7px}
+  #conversationContent .conversation-context svg {display:none}
+}
+@container chat-thread (max-width:380px) {
+  #conversationContent .conversation-context :is(button.chat-summary-item,#askProductAI) {padding-inline:6px;font-size:13px}
+  #conversationContent .conversation-context svg {display:none}
+}
+@media (max-height:520px) {
+  #conversationContent .conversation-head {padding-block:4px}
+  #conversationContent .conversation-context {padding-block:0 3px}
+}
+/* Keep controls within the narrowest conversation column. */
+@container chat-thread (max-width:320px) {
+  #conversationContent .conversation-actions :is(#reportButton,#orderButton) {font-size:13px;padding-inline:8px}
+  #conversationContent .conversation-context {padding-inline:7px;gap:0}
+}
+@media (max-width:375px) {
+  #conversationContent .conversation-context {padding-inline:6px;gap:0}
+}

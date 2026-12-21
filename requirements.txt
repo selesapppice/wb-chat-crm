@@ -1,0 +1,9 @@
+fastapi==0.141.0
+uvicorn[standard]==0.52.0
+SQLAlchemy==2.0.43
+Jinja2==3.1.6
+httpx==0.28.1
+python-multipart==0.0.34
+pydantic-settings==2.10.1
+cryptography==51.0.1
+tzdata==2026.6; sys_platform == "win32"

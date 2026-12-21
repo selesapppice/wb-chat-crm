@@ -1,0 +1,101 @@
+/* Analytics fills the same header row that holds cabinet tabs elsewhere. */
+.cabinet-global-head .breadcrumb > #pageTitle > #topTitle { display: block; }
+#mainContent > .page-head[hidden], #analyticsNavigation[hidden] { display: none; }
+#analyticsNavigation {
+  display: flex;
+  align-items: center;
+  height: 67px;
+  min-width: 0;
+  padding-inline: clamp(16px, 2vw, 28px);
+  background: var(--ws-surface, white);
+  border-bottom: 1px solid var(--ws-border, #e5e7ee);
+}
+@media (min-width: 761px) {
+  #analyticsNavigation { position: absolute; inset: auto 0 0; }
+}
+#analyticsNavigation .an-tabs {
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+}
+#analyticsNavigation .an-tabs button {
+  position: relative;
+  min-height: 44px;
+  padding-inline: 13px;
+  font-weight: 600;
+  color: var(--ws-muted, #566078);
+  box-shadow: none;
+  border-radius: 9px;
+}
+#analyticsNavigation .an-tabs button:hover {
+  background: var(--ws-surface-alt, #f5f5fa);
+}
+#analyticsNavigation .an-tabs button.active {
+  background: color-mix(in srgb, var(--ws-accent, #6941db) 10%, transparent);
+  color: var(--ws-accent, #6032ce);
+}
+#analyticsNavigation .an-tabs button:focus-visible {
+  outline: 2px solid var(--ws-accent, #6941db);
+  outline-offset: -2px;
+}
+#mainContent .page-head h1 {
+  font-size: clamp(21px, 1.95vw, 26px);
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+#mainContent .an-view :is(h2,h3,h4) {
+  min-width: 0;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+  letter-spacing: -.012em;
+  line-height: 1.32;
+}
+#mainContent .an-view h2 { font-size: clamp(18px, 1.45vw, 20px); }
+#mainContent .an-view h3 { font-size: 17px; }
+#mainContent .an-view h4 { font-size: 15px; }
+#mainContent .an-view :is(.ov-detail, .ov-chats) h2 { font-size: 17px; margin-block: 0 10px; }
+#mainContent:has(.an-period) { padding-top: 20px; gap: 16px; }
+#mainContent .an-period > label:only-of-type { display: flex; flex-direction: row; align-items: center; gap: 12px; }
+#mainContent .an-period > label:only-of-type select { min-width: 0; flex: 1; }
+#mainContent .an-period { align-items: center; }
+#mainContent .an-period small { color: var(--ws-muted, #59647a); font-size: 13px; }
+@media (max-width: 760px) {
+  #analyticsNavigation { height: 56px; padding-inline: 12px; }
+  #analyticsNavigation .an-tabs button { padding-inline: 11px; }
+  #mainContent:has(.an-period) { padding-top: 14px; gap: 14px; }
+  #mainContent .an-period > label:only-of-type { gap: 8px; }
+  #mainContent .an-period > label:only-of-type .select { padding-inline: 8px; }
+}
+
+/* Keep the measure and actions on the same baseline as the dropdown. */
+#mainContent .ov-detail > .ov-controls:has(> .ov-value) {
+  align-items: flex-end;
+  gap: 10px 14px;
+}
+#mainContent .ov-detail .ov-value,
+#mainContent .ov-detail > .ov-controls > .ov-action {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+#mainContent .ov-detail .ov-picker select { min-height: 44px; }
+#mainContent .ov-detail > .ov-controls > .ov-action {
+  max-width: 100%;
+  justify-content: center;
+}
+#mainContent .ov-detail .ov-value { overflow-wrap: anywhere; max-width: 100%; }
+#mainContent .an-view > .ov-chats { margin-top: 0; }
+#mainContent .an-view > .ov-chats h2 { margin: 0; }
+#mainContent .an-view > p.ov-note { font-size: 13px; color: var(--ws-muted,#59647a); }
+@media (max-width: 400px) {
+  #mainContent .ov-detail > .ov-controls > .ov-action { padding-inline: 8px; font-size: 14px; }
+}

@@ -1,0 +1,102 @@
+/* Compact, keyboard-accessible disclosures on the integration screen. */
+[data-settings-panel="integrations"] .api-token-card { min-width: 0; }
+[data-settings-panel="integrations"] details.api-token-card {
+  padding: 0;
+  background: var(--surface);
+}
+[data-settings-panel="integrations"] details.api-token-card[open] {
+  padding: 0 14px 14px;
+}
+[data-settings-panel="integrations"] details.api-token-card[open] > summary {
+  margin: 0 -14px 12px;
+}
+[data-settings-panel="integrations"] .adspower-profile {
+  border-radius: 11px;
+  margin-top: 8px;
+  min-width: 0;
+}
+[data-settings-panel="integrations"] .adspower-profile[open] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  padding: 0 12px 12px;
+}
+[data-settings-panel="integrations"] .adspower-profile[open] > summary {
+  margin: 0 -12px 12px;
+}
+[data-settings-panel="integrations"] .api-token-card > summary,
+[data-settings-panel="integrations"] .adspower-profile > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background-color .14s, color .14s;
+}
+[data-settings-panel="integrations"] .adspower-profile > summary {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+[data-settings-panel="integrations"] summary::-webkit-details-marker { display:none; }
+[data-settings-panel="integrations"] summary::marker { content: ""; }
+[data-settings-panel="integrations"] .adspower-profile > summary::before {
+  content: "";
+  flex: 0 0 18px;
+  height: 18px;
+  background: var(--primary);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Crect x='3' y='4' width='18' height='13' rx='2.5'/%3E%3Cpath d='M8 21h8m-4-4v4'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+[data-settings-panel="integrations"] [data-write-permissions] > summary::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5zM8.5 12l2.5 2.5 5-5'/%3E%3C/svg%3E");
+}
+[data-settings-panel="integrations"] .api-token-card > summary::after,
+[data-settings-panel="integrations"] .adspower-profile > summary::after {
+  content: "";
+  margin: -4px 3px 0 auto;
+  flex: 0 0 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.7px 1.7px 0;
+  transform: rotate(45deg);
+  opacity: .8;
+}
+[data-settings-panel="integrations"] details[open] > summary::after {
+  transform: rotate(225deg);
+  margin-top: 4px;
+}
+[data-settings-panel="integrations"] details > summary:is(:hover, :focus-visible),
+[data-settings-panel="integrations"] details[open] > summary {
+  background: var(--violet-soft);
+  color: var(--primary-dark);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 25%, transparent);
+}
+[data-settings-panel="integrations"] summary:focus-visible,
+#ownerTokenJump :is(select,button):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+#ownerTokenJump label { margin-top: 0; min-width: 0; }
+#ownerTokenJump select { background: var(--surface); min-width:0; max-width:100%; width:100%; }
+#ownerTokenJump button:disabled { cursor: default; }
+#apiTokenCards .api-sync-row { flex-wrap: wrap; }
+#apiTokenCards .api-sync-row span { flex: 1 1 180px; }
+#apiTokenCards .api-token-input:focus { outline: 2px solid var(--primary); outline-offset: 2px; }
+#apiTokenCards .api-token-card-head { flex-wrap: wrap; }
+#apiTokenCards .api-token-card-head strong { overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  #apiTokenCards .api-token-card { padding: 12px; }
+  #apiTokenCards .adspower-profile > summary { padding-inline: 10px; gap: 7px; font-size: 13px; }
+  #apiTokenCards .api-token-input { font-size: 16px; }
+  #apiTokenCards .api-sync-row { gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-settings-panel="integrations"] details > summary { transition: none; }
+}

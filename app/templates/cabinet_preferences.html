@@ -1,0 +1,37 @@
+<h3>Мои вкладки ИП</h3>
+<p>Выберите, какие ИП показывать в верхней панели CRM. Настройка действует только для вас. Доступ ко всем кабинетам сохранится.</p>
+<div id="cabinetPreferences">
+  <fieldset id="cabinetPreferenceFields" disabled hidden>
+    <legend>Показывать в верхней панели</legend>
+    <div class="cp-modes">
+      <label>
+        <input type="radio" id="allAccounts" name="cabinetPreferenceMode" value="all" checked>
+        <span>Все ИП<small>Включая новые кабинеты</small></span>
+      </label>
+      <label>
+        <input type="radio" id="selectedAccounts" name="cabinetPreferenceMode" value="selected">
+        <span>Выбрать ИП<small>Только отмеченные</small></span>
+      </label>
+    </div>
+    <div id="personalCabinetChoice" hidden>
+      <div class="cp-search" hidden>
+        <svg aria-hidden="true"><use href="#icon-search"></use></svg>
+        <input type="search" id="accountSearch" autocomplete="off" placeholder="Найти ИП" aria-label="Поиск по названию ИП">
+      </div>
+      <p id="personalSelectionScope" hidden></p>
+      <div class="cabinet-bulk" hidden>
+        <button type="button" data-select="all" aria-controls="accountOptions" aria-describedby="personalSelectionScope">Выбрать все</button>
+        <button type="button" data-select="none" aria-controls="accountOptions" aria-describedby="personalSelectionScope">Снять выбор</button>
+      </div>
+      <div id="accountOptions" role="group" aria-label="Вкладки ИП"></div>
+      <p id="accountSearchEmpty" hidden>По этому запросу ничего не найдено</p>
+      <div id="selectedCount" aria-live="polite"></div>
+    </div>
+    <div class="cp-actions">
+      <button id="saveCabinetPreferences" type="button" disabled>Сохранить</button>
+      <button id="resetCabinetPreferences" type="button" hidden>Отменить изменения</button>
+    </div>
+  </fieldset>
+  <p id="cabinetPreferenceStatus" role="status" aria-live="polite"></p>
+  <button type="button" id="retryCabinetPreferences" hidden>Попробовать снова</button>
+</div>

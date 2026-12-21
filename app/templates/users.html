@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  {% if request.state.auth_user %}<script src="/static/account-session.js?v={{ static_revision }}" data-uid="{{ request.state.auth_user.id }}"></script>{% endif %}
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% if is_owner %}Сотрудники{% else %}Назначение владельца{% endif %} · CRM поддержки</title>
+  <link rel="stylesheet" href="/static/team-admin.css?v={{ static_revision }}-tabs-1216-2">
+  <script defer src="/static/team-admin.js?v={{ static_revision }}"></script>
+  {% if is_owner %}
+    <script defer src="/static/pult-permissions.js?v={{ static_revision }}"></script>
+  {% endif %}
+  <link rel="stylesheet" href="/static/admin-spacing.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/admin-titles.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/action-states.css?v={{ static_revision }}-r1216-22">
+  <link rel="stylesheet" href="/static/select-arrows.css?v={{ static_revision }}-r1216-17">
+  <script defer src="/static/select-menu.js?v={{ static_revision }}-r1216-17"></script>
+</head>
+<body data-manager-id="{{ manager_id }}" data-owner="{{ 'yes' if is_owner else 'no' }}" data-owner-factor="{{ 'yes' if owner_factor else 'no' }}">
+  <header>
+    <div class="bar">
+      <a href="{{ home }}" class="brand"><span aria-hidden="true"></span>CRM поддержки</a>
+      <div class="identity"><strong id="managerName">{{ manager_name }}</strong><span>{{ 'Владелец CRM' if is_owner else 'Сотрудник' }}</span></div>
+      <button type="button" id="logout" class="quiet">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/></svg>Выйти
+      </button>
+    </div>
+  </header>
+  <main>
+    <a href="{{ home }}" class="back"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Вернуться в CRM</a>
+    {% if not is_owner %}
+    <section class="panel owner-panel" id="claimSection" aria-labelledby="claimTitle">
+      <h1 id="claimTitle">Назначение владельца CRM</h1>
+      <p class="hint">Владелец управляет сотрудниками, правами и общими настройками. Код назначения создаётся в закрытом терминале сервера командой <code>python -m app.owner_access initial</code>. По логину владелец не назначается.</p>
+      <form id="claimForm">
+        <label for="claimCode">Код из файла на сервере</label>
+        <input id="claimCode" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+        <label for="claimPassword">Ваш пароль</label>
+        <input id="claimPassword" type="password" maxlength="200" autocomplete="current-password" required>
+        <p id="claimError" class="error" role="alert"></p>
+        <div class="buttons"><button type="submit">Стать владельцем CRM</button></div>
+      </form>
+    </section>
+    {% else %}
+    <div class="heading staff-heading">
+      <h1>Сотрудники</h1>
+      <button type="button" id="addUser" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Добавить сотрудника</button>
+    </div>
+    <section class="panel owner-panel" id="securitySection" aria-labelledby="securityTitle">
+      <div class="heading compact">
+        <div>
+          <h2 id="securityTitle">Вход владельца</h2>
+          <p id="factorStatus" class="hint">Проверяем защиту…</p>
+        </div>
+        <div class="actions">
+          <button type="button" id="bindTelegram" class="secondary" disabled>Подключить Telegram</button>
+          <button type="button" id="newRecovery" class="quiet" hidden>Новые резервные коды</button>
+          <button type="button" id="disableTelegram" class="quiet" hidden>Отключить</button>
+        </div>
+      </div>
+      <p id="factorRequired" class="error" hidden>Чтобы управлять сотрудниками и общими настройками, подключите второй шаг входа: коды Telegram или приложение-аутентификатор в личных настройках.</p>
+    </section>
+    <div id="notice" role="status"></div>
+    <section class="panel" aria-label="Список сотрудников">
+      <div class="toolbar">
+        <label class="search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+          <input id="userSearch" type="search" placeholder="Имя или логин" aria-label="Поиск по имени или логину" autocomplete="off">
+        </label>
+        <select id="statusFilter" aria-label="Фильтр по доступу">
+          <option value="all">Все сотрудники</option><option value="active">С доступом</option><option value="off">Без доступа</option>
+        </select>
+        <span id="count" aria-live="polite"></span>
+      </div>
+      <div class="columns" aria-hidden="true"><span>Имя и логин</span><span>Права</span><span>Доступ</span><span>Действия</span></div>
+      <div id="usersList"><p class="empty">Загружаем список…</p></div>
+    </section>
+    {% endif %}
+  </main>
+  {% if is_owner %}
+
+  <dialog id="userDialog" aria-labelledby="dialogTitle">
+    <form id="createForm" method="post">
+      <div class="dialog-heading">
+        <h2 id="dialogTitle">Добавить сотрудника</h2>
+        <button type="button" class="quiet close" aria-label="Закрыть" data-close>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <label for="displayName">Имя и фамилия</label>
+      <input id="displayName" name="display_name" maxlength="120" autocomplete="off" required autofocus>
+      <label for="login">Логин</label>
+      <input id="login" name="login" minlength="3" maxlength="48" autocomplete="off" autocapitalize="none" required>
+      <div id="accessBlock">
+        <label for="role">Набор прав</label>
+        <select id="role" name="role" aria-describedby="roleHelp">
+          <option value="employee">Сотрудник</option>
+          <option value="manager">Руководитель</option>
+          <option value="developer">Технический специалист</option>
+        </select>
+        <p id="roleHelp" class="hint"></p>
+        <button type="button" class="secondary" id="viewerPreset">Только просмотр руководителя</button>
+        <fieldset id="sectionGrants"><legend>Разделы</legend></fieldset>
+        <fieldset id="operationGrants"><legend>Действия</legend></fieldset>
+        <p class="hint">Сотрудники, права и общие настройки — только у владельца CRM. Отправки в WB дополнительно ограничены настройками кабинета.</p>
+      </div>
+      <p id="ownerHelp" class="hint" hidden>Права владельца CRM не меняются. Передать их можно только кодом передачи с сервера.</p>
+      <button type="button" id="changePassword" class="quiet" hidden>Сменить пароль</button>
+      <div id="passwordBlock">
+        <div id="currentPasswordBlock" hidden>
+          <label for="currentPassword">Текущий пароль</label>
+          <input id="currentPassword" type="password" maxlength="200" autocomplete="current-password">
+        </div>
+        <label for="password" id="passwordLabel">Пароль</label>
+        <input id="password" name="password" type="password" minlength="12" maxlength="200" autocomplete="new-password" aria-describedby="passwordHelp">
+        <p id="passwordHelp" class="hint"></p>
+      </div>
+      <p id="formError" class="error" role="alert"></p>
+      <div class="buttons">
+        <button type="button" class="secondary" data-close>Отмена</button>
+        <button type="submit" id="saveUser">Создать учётную запись</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="accessDialog" aria-labelledby="accessTitle" aria-describedby="accessText">
+    <h2 id="accessTitle"></h2><p id="accessText"></p>
+    <p id="accessError" class="error" role="alert"></p>
+    <div class="buttons">
+      <button type="button" class="secondary" data-close autofocus>Отмена</button>
+      <button type="button" id="confirmAccess"></button>
+    </div>
+  </dialog>
+  <dialog id="telegramDialog" aria-labelledby="telegramTitle">
+    <form id="telegramForm">
+      <div class="dialog-heading">
+        <h2 id="telegramTitle">Коды входа в Telegram</h2>
+        <button type="button" class="quiet close" aria-label="Закрыть" data-close>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div id="tgCurrent" hidden>
+        <p class="hint">Подтвердите действующий второй шаг: код из Telegram, из приложения или резервный код. Одного пароля недостаточно.</p>
+        <button type="button" id="tgReauth" class="quiet" hidden>Отправить код на текущий Telegram</button>
+        <label for="tgCurrentCode">Код подтверждения</label>
+        <input id="tgCurrentCode" maxlength="64" autocomplete="one-time-code" autocapitalize="off" spellcheck="false">
+      </div>
+      <div id="tgTarget">
+        <p class="hint">Создайте отдельного бота у @BotFather и напишите ему <code>/start</code> со своего аккаунта Telegram. Свой числовой ID можно узнать у бота @userinfobot.</p>
+        <label for="tgToken">Токен бота</label>
+        <input id="tgToken" type="password" maxlength="120" autocomplete="off" spellcheck="false">
+        <label for="tgChat">Ваш Telegram ID</label>
+        <input id="tgChat" inputmode="numeric" maxlength="24" autocomplete="off" spellcheck="false">
+        <label class="check"><input type="checkbox" id="tgChannel"> Получать коды в закрытом канале (ID начинается с -100)</label>
+        <label class="check" id="tgChannelAckRow" hidden><input type="checkbox" id="tgChannelAck"> Я понимаю, что код увидит каждый подписчик канала</label>
+        <p id="tgWarning" class="hint warning"></p>
+      </div>
+      <div id="tgPasswordRow">
+        <label for="tgPassword">Пароль владельца</label>
+        <input id="tgPassword" type="password" maxlength="200" autocomplete="current-password">
+      </div>
+      <div id="tgConfirm" hidden>
+        <p id="tgConfirmText" class="hint"></p>
+        <label for="tgBindCode">Код из нового чата</label>
+        <input id="tgBindCode" inputmode="numeric" maxlength="16" autocomplete="one-time-code">
+      </div>
+      <div id="tgRecovery" hidden>
+        <p class="hint">Сохраните резервные коды в надёжном месте. Каждый код срабатывает один раз и заменяет код из Telegram, если он недоступен. Повторно коды не показываются.</p>
+        <ol id="tgRecoveryCodes" class="codes"></ol>
+      </div>
+      <p id="telegramError" class="error" role="alert"></p>
+      <div class="buttons">
+        <button type="button" class="secondary" data-close id="tgCancel">Отмена</button>
+        <button type="submit" id="tgSubmit">Отправить код</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+  <dialog id="pultPermissions" aria-labelledby="pultEmployeeTitle">
+    <form>
+      <h2 id="pultEmployeeTitle">Права пульта</h2>
+      <p data-grant-employee></p>
+      <fieldset disabled>
+        <legend class="admin-visually-hidden">Разрешения сотрудника</legend>
+        <label><input type="checkbox" value="analytics.view"> Просмотр общей аналитики</label>
+        <label><input type="checkbox" value="analytics.export"> Выгрузка Excel</label>
+        <label><input type="checkbox" value="ai.prepare"> Платная подготовка ИИ-черновиков</label>
+      </fieldset>
+      <p data-grant-status role="status"></p>
+      <div class="buttons">
+        <button type="button" class="secondary" data-grant-close>Закрыть</button>
+        <button type="submit" disabled>Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

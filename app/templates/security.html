@@ -1,0 +1,40 @@
+<div id="mfaPanel">
+  {% if standalone_security|default(false) %}<h2 id="mfaTitle">Двухфакторная защита</h2>{% else %}<h3 id="mfaTitle">Двухфакторная защита</h3>{% endif %}
+  <p id="mfaStatus" role="status"></p>
+  <form id="mfaForm" method="post" autocomplete="off" hidden>
+    <div id="mfaSetup" hidden>
+      <p>В приложении для кодов входа добавьте аккаунт вручную. Выберите код по времени (TOTP) и введите ключ.</p>
+      <div class="mfa-box">
+        <strong id="mfaAccount"></strong>
+        <code id="mfaSecret"></code>
+        <button type="button" id="mfaCopyKey">Скопировать ключ</button>
+      </div>
+      <p>Не передавайте ключ другим людям. На подключение есть 10 минут.</p>
+    </div>
+    <label id="mfaPasswordLabel">Пароль от CRM
+      <input id="mfaPassword" type="password" autocomplete="current-password" maxlength="200" required>
+    </label>
+    <label id="mfaCodeLabel" hidden>
+      <span id="mfaCodePrompt"></span>
+      <input id="mfaCode" autocomplete="one-time-code" spellcheck="false" autocapitalize="off" maxlength="64" disabled required>
+    </label>
+    <p id="mfaSessionHint" hidden>После изменения защиты потребуется заново войти в CRM на других устройствах.</p>
+    <div class="mfa-actions">
+      <button id="mfaSubmit" class="mfa-primary" type="submit">Подключить</button>
+      <button id="mfaOwnerSend" type="button" hidden>Отправить код в Telegram</button>
+      <button id="mfaCancel" type="button" hidden>Отменить</button>
+    </div>
+  </form>
+  <div id="mfaRecovery" hidden>
+    {% if standalone_security|default(false) %}<h3>Сохраните резервные коды</h3>{% else %}<h4>Сохраните резервные коды</h4>{% endif %}
+    <p>Каждый код заменяет один код приложения, если телефон недоступен. Храните их отдельно от пароля. После закрытия этого окна увидеть их снова нельзя.</p>
+    <pre class="mfa-box" id="mfaRecoveryCodes"></pre>
+    <div class="mfa-actions">
+      <button type="button" id="mfaCopyCodes">Скопировать коды</button>
+      <button type="button" id="mfaDone" class="mfa-primary">Я сохранил коды</button>
+    </div>
+  </div>
+  <p id="mfaCopyStatus" role="status"></p>
+  <p id="mfaError" role="alert"></p>
+  <button type="button" id="mfaRetry" hidden>Проверить ещё раз</button>
+</div>

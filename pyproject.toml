@@ -1,0 +1,9 @@
+[tool.ruff]
+line-length = 140
+extend-exclude = ["tests/fixtures"]
+
+[tool.ruff.lint]
+select = ["F", "E9", "B904", "B023"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

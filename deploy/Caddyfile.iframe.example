@@ -1,0 +1,63 @@
+crm.example.com {
+    encode zstd gzip
+    header {
+        Strict-Transport-Security "max-age=86400"
+        X-CRM-Environment "test"
+    }
+    @crm_workspace {
+        method GET HEAD
+        path / /workspace
+        not query settings=*
+        not query from_workspace=*
+    }
+    handle @crm_workspace {
+        @crm_iframe header Sec-Fetch-Dest iframe
+        reverse_proxy @crm_iframe 127.0.0.1:8814 {
+            @crm_signin {
+                status 303
+                header Location /login
+            }
+            handle_response @crm_signin {
+                header Content-Security-Policy "frame-ancestors https: http:"
+                header Content-Type "text/html; charset=utf-8"
+                header Cache-Control "no-store"
+                header Referrer-Policy no-referrer
+                respond `<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вход в CRM поддержки</title>
+<link rel="stylesheet" href="/static/sign-in.css">
+<style>
+h1 { margin-top: 0 }
+.open { display: block; margin: 20px 0 12px; padding: 11px 16px; background: #6051b5; color: white; font-weight: 600; text-decoration: none; text-align: center; border-radius: 12px }
+.open:hover { background: #52449f }
+.retry { display: block; padding: 6px; text-align: center; color: #514495 }
+</style></head>
+<body><main>
+<h1>Войдите в CRM</h1>
+<p>Откройте CRM в отдельной вкладке. Если вы уже вошли, браузер мог ограничить доступ к сессии в этом окне.</p>
+<a class="open" href="" target="_blank" rel="noopener noreferrer">Открыть CRM</a>
+<a class="retry" href="">Проверить вход</a>
+</main></body></html>` 200
+            }
+            @ok status 200
+            handle_response @ok {
+                header -X-Frame-Options
+                header Content-Security-Policy "frame-ancestors https: http:"
+                copy_response
+            }
+        }
+        reverse_proxy 127.0.0.1:8814 {
+            @doc status 200
+            handle_response @doc {
+                header -X-Frame-Options
+                header Content-Security-Policy "frame-ancestors https: http:"
+                copy_response
+            }
+        }
+    }
+    handle {
+        reverse_proxy 127.0.0.1:8814
+    }
+}

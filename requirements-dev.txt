@@ -1,0 +1,6 @@
+-r requirements.txt
+pytest==9.2.0
+playwright==1.55.0
+ruff
+bandit
+pip-audit

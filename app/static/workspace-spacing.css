@@ -1,0 +1,158 @@
+/* Keep one predictable gap between the visible sections, including reports
+   that have a status line and no toolbar. Hidden sections occupy no space. */
+#mainContent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 18px;
+}
+#mainContent > .page-head { align-items: center; }
+#mainContent > .page-head h1,
+#mainContent > .source-note,
+#mainContent > .toolbar { margin-block: 0; }
+#mainContent > .source-note:empty { display: none; }
+#mainContent > * { min-width: 0; }
+
+#mainContent .report-view-intro { margin-top: 0; }
+#mainContent .an-view > .ov-note,
+#mainContent .an-view > .ov-detail { margin-block: 0; }
+
+/* The timestamp sits next to the period control, below its label. */
+@media (min-width: 851px) {
+  #mainContent .an-period small {
+    display: flex;
+    align-items: center;
+    align-self: flex-end;
+    min-height: 44px;
+  }
+}
+
+/* Wrapping a metric heading must not move its value below its neighbours. */
+#mainContent .an-view > .ov-cards > .ov-card {
+  grid-template-rows: 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: stretch;
+  overflow-wrap: anywhere;
+}
+
+/* The modes and primary filters share one baseline in reviews and questions.
+   Keep the same columns across both lists and while extra filters are open. */
+#mainContent .review-toolbar {container: workspace-filters / inline-size;}
+#mainContent :is([data-review-toolbar], [data-question-toolbar]) {
+  grid-template-columns: minmax(0, 252px) minmax(0, 1fr);
+  align-items: end;
+}
+#mainContent .review-toolbar .review-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  box-sizing: border-box;
+  padding: 3px;
+  border-radius: 14px;
+}
+#mainContent .review-toolbar .review-modes button {
+  min-width: 0;
+  min-height: 36px;
+  padding: 5px 6px;
+  border-radius: 10px;
+}
+#mainContent .feedback-main-filters {
+  display: grid;
+  width: min(100%, 1220px);
+  min-width: 0;
+  justify-self: end;
+  grid-template-columns: minmax(0, 1fr) clamp(244px, 20cqi, 300px) 184px;
+}
+/* A floating panel keeps the result list in place while conditions are edited. */
+#mainContent .feedback-extra-filters:not([open]) {display:none}
+#mainContent .feedback-extra-filters {
+  --panel-ink:var(--ws-accent,var(--primary,#5b4b99));
+  --panel-line:var(--ws-border,var(--line,#e3e3ed));
+  position:fixed; inset:var(--panel-y,12px) auto auto var(--panel-x,12px);
+  display:grid; grid-template-columns:minmax(0, .85fr) minmax(0, 1.15fr);
+  box-sizing:border-box; width:min(494px,calc(100vw - 24px)); max-width:none;
+  max-height:calc(100dvh - 24px); overflow:auto; overscroll-behavior:contain;
+  margin:0; gap:15px 12px; padding:18px; border:1px solid var(--panel-line);
+  border-radius:17px; box-shadow:0 12px 44px #201d471f,0 2px 6px #2117430a;
+  color:var(--ws-text,#222335); background:var(--ws-surface,#fff); font:inherit;
+}
+#mainContent .feedback-extra-filters::backdrop {background:#1716360a}
+#mainContent .feedback-extra-filters :is(header,footer) {
+  grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:8px;
+}
+#mainContent .feedback-extra-filters h2 {margin:0; font-size:17px; line-height:1.35}
+#mainContent .feedback-extra-filters footer {padding-top:14px; border-top:1px solid var(--panel-line)}
+#mainContent .feedback-extra-filters :is(header,footer) button {
+  display:flex; justify-content:center; align-items:center; padding:8px 14px; min-height:40px;
+  color:var(--panel-ink); background:transparent; border:1px solid var(--panel-line); border-radius:11px;
+  font:inherit; font-size:14px; font-weight:650; line-height:1.25; cursor:pointer;
+}
+#mainContent .feedback-extra-filters [data-close-extra] {
+  min-height:32px; width:32px; padding:0; color:var(--ws-muted,#5e6070);
+}
+#mainContent .feedback-extra-filters [data-close-extra] svg {
+  width:19px; height:19px; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; fill:none;
+}
+#mainContent .feedback-extra-filters :is(header,footer) button:hover {
+  background:color-mix(in srgb,var(--panel-ink) 8%,transparent);
+}
+#mainContent .feedback-extra-filters footer [data-apply-extra] {
+  color:var(--ws-surface,#fff); background:var(--panel-ink); border-color:transparent;
+}
+#mainContent .feedback-extra-filters footer [data-apply-extra]:hover {
+  background:color-mix(in srgb,var(--panel-ink) 92%,black);
+}
+@media (prefers-reduced-motion:no-preference) {
+  #mainContent .feedback-extra-filters[open] {animation:feedback-open 140ms ease-out}
+  @keyframes feedback-open {from {opacity:.25; transform:translateY(-4px)}}
+}
+@media (max-width:620px) {
+  #mainContent .feedback-extra-filters {inset:0; margin:auto; padding:15px; gap:12px}
+  #mainContent .feedback-extra-filters::backdrop {background:#1716364d}
+}
+@media (max-width:500px) {
+  #mainContent .feedback-extra-filters {grid-template-columns:minmax(0,1fr)}
+  #mainContent .feedback-extra-filters footer button {min-height:44px; padding:7px 9px; font-size:13px}
+}
+#mainContent .review-toolbar .review-filters :is(.select,.search),
+#mainContent .feedback-filter-toggle {
+  box-sizing: border-box;
+  height: 44px;
+  margin: 0;
+}
+#mainContent .feedback-filter-toggle {
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+  font-size: 14px;
+  padding: 4px 8px;
+  line-height: 1.2;
+  white-space: normal;
+  cursor: pointer;
+}
+@container workspace-filters (width < 940px) {
+  #mainContent .review-toolbar :is(.review-modes, .feedback-main-filters) {
+    grid-column: 1 / -1;
+  }
+  #mainContent .review-toolbar .review-modes {width: min(100%, 252px);}
+  #mainContent .feedback-main-filters {grid-template-columns: minmax(0, 1fr) clamp(155px, 34cqi, 244px) 184px;}
+}
+@container workspace-filters (width < 620px) {
+  #mainContent .review-toolbar .review-modes {width: 100%;}
+  #mainContent .review-toolbar .review-modes button {min-height: 44px;}
+  #mainContent .feedback-main-filters {grid-template-columns: minmax(0, 1fr) 140px;}
+  #mainContent .feedback-main-filters .review-search {grid-column: 1 / -1;}
+  #mainContent .feedback-filter-toggle {padding: 4px; font-size: 12px;}
+}
+@container workspace-filters (width < 300px) {
+  #mainContent .feedback-main-filters {grid-template-columns: minmax(0, 1fr);}
+}
+
+@media (max-width: 560px) {
+  #mainContent { gap: 14px; }
+  #mainContent .report-workspace { gap: 14px; }
+  #mainContent .an-period { width: 100%; }
+  #mainContent .an-period > label:only-of-type { width: 100%; min-width: 0; }
+  #mainContent .an-period > label:only-of-type .select { width: 100%; }
+  #mainContent .report-view-tabs button { padding-inline: 8px; min-width: 0; }
+}

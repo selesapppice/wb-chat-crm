@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="ru" {% if request.state.settings_view %}data-workspace-settings="yes" {% endif %}data-reports="{{ 'yes' if 'reports' in allowed else 'no' }}" data-cabinet-defaults="{{ request.state.auth_user.visible_accounts_json or '' if request.state.auth_user else '' }}" data-crm-user-scope="{{ local_state_scope }}" data-owner-themes="{{ 'yes' if owner_themes else 'no' }}" data-read-only="{{ 'yes' if request.state.auth_user and 'read_only' in request.state.auth_user.permissions else 'no' }}">
+<head>
+  <meta charset="utf-8">
+  {% if request.state.auth_user %}<script src="/static/account-session.js?v={{ static_revision }}" data-uid="{{ request.state.auth_user.id }}"></script>{% endif %}
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+  <title>{{ 'Настройки' if request.state.settings_view else 'Чаты поддержки' }}</title>
+  {% if request.state.settings_view %}
+  <style>html[data-workspace-settings],html[data-workspace-settings] body{background:transparent!important;overflow:hidden}html[data-workspace-settings] .app-shell{display:none!important}</style>
+  {% endif %}
+  <style>html[data-read-only="yes"] #syncButton, html[data-read-only="yes"] #saveQuickNote, html[data-read-only="yes"] #saveInternalNote, html[data-read-only="yes"] #saveAiDraft, html[data-read-only="yes"] #templateButtons { display: none !important; }</style>
+  <script>
+    (() => {
+      const scope = document.documentElement.dataset.crmUserScope;
+      let theme = localStorage.getItem(`wbcrm.scope.${scope}.wbcrm.theme`) || "light";
+      if (["dota", "elden"].includes(theme)) theme = "light";
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}?v={{ static_revision }}-chatphoto2">
+  <link rel="stylesheet" href="{{ url_for('static', path='chat-filters.css') }}?v={{ static_revision }}-filters-1216-1">
+  <script defer src="/static/range-picker.js?v={{ static_revision }}-r1216-15"></script>
+  <link rel="stylesheet" href="/static/navigation-counts.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/cabinet-preferences.css?v={{ static_revision }}-r1216-13">
+  {% if request.state.auth_user %}{% include "security_assets.html" %}{% endif %}
+  <link rel="stylesheet" href="/static/cabinet-picker.css?v={{ static_revision }}-r1216-28">
+  <link rel="stylesheet" href="/static/cabinet-tab-alignment.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/question-replies.css?v={{ static_revision }}-manual-1216-2">
+  <link rel="stylesheet" href="/static/return-decision.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/return-deadlines.css?v={{ static_revision }}-r1216-22">
+  <link rel="stylesheet" href="/static/ai-controls.css?v={{ static_revision }}-draft-reference-31">
+  <link rel="stylesheet" href="{{ url_for('static', path='sync_sources.css') }}?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/chat-detail-layout.css?v={{ static_revision }}-chat-read-1217-1">
+  <link rel="stylesheet" href="/static/chat-workspace-layout.css?v={{ static_revision }}-gallery-1218-1">
+  <link rel="stylesheet" href="/static/settings-nav-layout.css?v={{ static_revision }}-settings2-20261215">
+  <link rel="stylesheet" href="/static/global-header-alignment.css?v={{ static_revision }}-head2-20261215">
+  <link rel="stylesheet" href="/static/site-alignment.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/support-themes.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/chat-titles.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/section-header.css?v={{ static_revision }}-r1216-22">
+  <link rel="stylesheet" href="/static/action-states.css?v={{ static_revision }}-r1216-22">
+  <script defer src="/static/rating-marks.js?v={{ static_revision }}-r1216-21"></script>
+  <link rel="stylesheet" href="/static/navigation-motion.css?v={{ static_revision }}-r1216-22">
+  <link rel="stylesheet" href="/static/customer-photo-viewer.css?v={{ static_revision }}-manual-1216-2">
+  {% if local_integrations %}<link rel="stylesheet" href="/static/integration-fields.css?v=1">{% endif %}
+  <link rel="stylesheet" href="/static/rail15.css?v={{ static_revision }}-r1216-16">
+  <link rel="stylesheet" href="/static/range-picker.css?v={{ static_revision }}-r1216-22">
+  <link rel="stylesheet" href="/static/select-arrows.css?v={{ static_revision }}-r1216-17">
+  <script defer src="/static/select-menu.js?v={{ static_revision }}-r1216-17"></script>
+<link rel="stylesheet" href="/static/chat-personal.css?v=1217-1">
+</head>
+<body>
+  <svg class="icon-sprite" aria-hidden="true">
+    <symbol id="icon-chat" viewBox="0 0 24 24"><path d="M7 8h10M7 12h7M5 19l-1 3 4-2h9a4 4 0 0 0 4-4V7a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v9a4 4 0 0 0 2 3Z"/></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.95 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.58 15 1.7 1.7 0 0 0 3 14H3v-4h.08A1.7 1.7 0 0 0 4.6 8.95a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.58 1.7 1.7 0 0 0 10 3V3h4v.08A1.7 1.7 0 0 0 15.05 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.42 9 1.7 1.7 0 0 0 21 10h.08v4H21a1.7 1.7 0 0 0-1.6 1Z"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="icon-inbox" viewBox="0 0 24 24"><path d="M4 5h16l2 9v5H2v-5l2-9Z"/><path d="M2 14h5l2 3h6l2-3h5"/></symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/></symbol>
+    <symbol id="icon-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></symbol>
+    <symbol id="icon-layout" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M8 10h13"/></symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+    <symbol id="icon-unlock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2M12 14v3"/></symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 14h8l1-14M10 11v6M14 11v6"/></symbol>
+    <symbol id="icon-question" viewBox="0 0 24 24"><path d="M8.8 9a3.3 3.3 0 1 1 5.3 2.6c-1.2.9-2.1 1.5-2.1 3M12 18h.01"/><circle cx="12" cy="12" r="9"/></symbol>
+    <symbol id="icon-star" viewBox="0 0 24 24"><path d="m12 2.8 2.8 5.7 6.3.9-4.5 4.4 1.1 6.2-5.7-3-5.7 3 1.1-6.2-4.5-4.4 6.3-.9L12 2.8Z"/></symbol>
+    <symbol id="icon-return" viewBox="0 0 24 24"><path d="M8 7 3 12l5 5M3 12h10a7 7 0 1 1 0 14" transform="translate(0 -3)"/></symbol>
+    <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M4 20V10m5 10V4m5 16v-7m5 7V8M2 20h20"/></symbol>
+    <symbol id="icon-box" viewBox="0 0 24 24"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7Z"/><path d="m3 7 9 4 9-4M12 11v10"/></symbol>
+  </svg>
+  <main class="app-shell">
+    {% include "navigation_icons.html" %}
+    <aside class="rail" aria-label="Навигация">
+      <div class="brand" title="CRM поддержки"><span class="brand-mark" aria-hidden="true"></span><strong>CRM поддержки</strong></div>
+      <div class="rail-section-label">РАБОЧЕЕ МЕСТО</div>
+      <button class="rail-button active" id="chatsNav" data-nav-label="Чаты" aria-label="Чаты"><svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#nav-chats"></use></svg><span>Чаты</span><em id="navUnread" data-saved-unread="chats" aria-hidden="true" hidden></em></button>
+      {% if 'questions' in allowed %}<a class="rail-button" href="/workspace?section=questions" data-nav-label="Вопросы"><svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#nav-questions"></use></svg><span>Вопросы</span><em data-saved-unread="questions" aria-hidden="true" hidden></em></a>{% endif %}
+      {% if 'reviews' in allowed %}<a class="rail-button" href="/workspace?section=reviews" data-nav-label="Отзывы"><svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#nav-reviews"></use></svg><span>Отзывы</span><em data-saved-unread="reviews" aria-hidden="true" hidden></em></a>{% endif %}
+      {% if 'returns' in allowed %}<a class="rail-button" href="/workspace?section=returns" title="Возвраты"><svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#nav-returns"></use></svg><span>Возвраты</span></a>{% endif %}
+      {% if 'orders' in allowed %}<a class="rail-button" href="/workspace?section=orders" title="Заказы"><svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#nav-orders"></use></svg><span>Заказы</span></a>{% endif %}
+      {% if 'reports' in allowed %}<a class="rail-button" href="/workspace?section=reports" title="Отчёты"><svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#nav-reports"></use></svg><span>Отчёты</span></a>{% endif %}
+      {% if 'analytics' in allowed %}<a class="rail-button" href="/workspace?section=analytics" title="Аналитика"><svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#nav-analytics"></use></svg><span>Аналитика</span></a>{% endif %}
+      {% if operations_access or team_link %}{% include "operations_link.html" %}{% endif %}
+      <button class="rail-button" id="settingsButton" disabled title="Настройки" aria-label="Настройки"><svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#nav-settings"></use></svg><span>Настройки</span></button>
+      {% if request.state.auth_user %}{% include "account_footer.html" %}{% else %}<div class="rail-profile"><div class="profile">СП</div><span>Служба поддержки</span></div>{% endif %}
+    </aside>
+
+    <section class="workspace">
+      <div class="cabinet-global-head" data-fit-cabinet-panels>
+      <header class="topbar chat-workspace-header">
+        <div class="cabinet-head-left">
+          {% include "cabinet_picker.html" %}
+          <div class="breadcrumb"><span>Операционка</span><span class="slash">/</span><h1>Чаты</h1></div>
+        </div>
+        {% if owner %}
+        <div class="topbar-actions">
+          <span class="version-pill" title="Версия программы">v{{ app_version }}</span>
+          <span class="mode-pill" id="modePill" role="status">Загрузка…</span>
+          <button class="sync-button" id="syncButton"><svg><use href="#icon-refresh"></use></svg>Обновить</button>
+        </div>
+        {% else %}
+        {# Inert targets for the chat client's status and event bindings. #}
+        <div hidden inert><span id="modePill"></span><span id="syncButton"></span></div>
+        {% endif %}
+      </header>
+
+      <nav class="cabinet-tabs-bar" aria-label="Открытые кабинеты">
+        <div class="cabinet-tabs" id="cabinetTabs" role="tablist" aria-label="Кабинеты"></div>
+      </nav>
+      </div>
+
+      <section class="chat-grid">
+        <aside class="inbox" id="dialogPanel" aria-labelledby="dialogListTitle">
+          <div class="inbox-head">
+            <div class="inbox-title"><h2 id="dialogListTitle">Диалоги</h2><span id="chatCount">0</span></div>
+            <label class="search-box">
+              <svg><use href="#icon-search"></use></svg>
+              <input id="searchInput" placeholder="Имя, артикул или сообщение" autocomplete="off">
+            </label>
+            <div class="filters">
+              <button class="active" data-filter="all"><span>Все</span><em id="filterCountAll">0</em></button>
+              <button data-filter="unread"><span>Непрочитанные</span><em id="filterCountUnread">0</em></button>
+              {% if request.state.auth_user and 'read_only' not in request.state.auth_user.permissions %}
+              <button type="button" id="readAllChats" title="Во всех доступных кабинетах" aria-label="Прочитать всё во всех доступных кабинетах"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 12 5 5L17 7M11 15l2 2L23 7"/></svg>Прочитать всё</button>
+              {% endif %}
+            </div>
+            <div class="chat-filter-quick">
+              {# Compatibility hook for app.js. The report selector is the only control. #}
+              <span id="missingReportQuick" hidden inert></span>
+              <details class="chat-filter-panel" id="chatFilterPanel">
+                <summary><svg aria-hidden="true"><use href="#icon-sliders"></use></svg>Ещё фильтры <span id="chatFilterActiveCount" hidden>0</span></summary>
+                <form id="chatFilterForm" class="chat-filter-form" autocomplete="off">
+                  <div class="chat-filter-form-head"><strong>Условия поиска</strong><p>Фильтры сочетаются с поиском и непрочитанными.</p></div>
+                  <label>Отчёт<select name="report_filter"><option value="all">Любой</option><option value="missing">Без отчёта</option><option value="draft">Черновик</option><option value="complete">Завершён</option></select></label>
+                  <label>Внутренняя заметка<select name="note_filter"><option value="all">Любая</option><option value="present">Есть</option><option value="absent">Нет</option></select></label>
+                  <label>Артикул WB или продавца<input name="article" type="search" maxlength="120" placeholder="Точное совпадение"></label>
+                  <label>Категория товара<input name="category" type="search" maxlength="180" placeholder="Точное название из WB"></label>
+                  <fieldset><legend>Последняя активность · МСК</legend><div class="chat-filter-dates"><input name="date_from" type="hidden"><input name="date_to" type="hidden"><button type="button" data-range-picker aria-haspopup="dialog">Все даты</button></div></fieldset>
+                  <label>Связанный отзыв<select name="review_filter"><option value="all">Любой</option><option value="present">Есть в CRM</option><option value="absent">Не найден в CRM</option></select></label>
+                  <label>Оценка отзыва<select name="review_rating"><option value="">Любая</option><option value="1">1 ★</option><option value="2">2 ★</option><option value="3">3 ★</option><option value="4">4 ★</option><option value="5">5 ★</option></select></label>
+                  <label>Статус отзыва<select name="review_status"><option value="">Любой</option><option value="visible">Виден</option><option value="temporarily_hidden">Временно скрыт</option><option value="deleted_by_user">Удалён покупателем</option><option value="excluded">Исключён из рейтинга</option><option value="complaint_approved">Жалоба одобрена</option><option value="other">Другой статус WB</option><option value="unknown">Статус не определён</option></select></label>
+                  <label>Связанный возврат<select name="return_filter"><option value="all">Любой</option><option value="present">Есть в CRM</option><option value="absent">Не найден в CRM</option></select></label>
+                  <label>Код статуса возврата<input name="return_status" type="search" maxlength="80" placeholder="Например, status:2"></label>
+                  <div class="chat-filter-actions"><button type="submit">Показать чаты</button><button type="button" id="resetChatFilters">Сбросить</button></div>
+                </form>
+              </details>
+            </div>
+          </div>
+          <div class="chat-list" id="chatList"></div>
+        </aside>
+
+        <section class="conversation" id="conversation">
+          <div class="empty-conversation" id="emptyConversation">
+            <span><svg><use href="#icon-chat"></use></svg></span>
+            <h2>Выберите диалог</h2>
+          </div>
+
+          <div class="conversation-content hidden" id="conversationContent">
+            <header class="conversation-head">
+              <button type="button" class="mobile-chat-back" id="mobileChatBack" aria-label="Вернуться к списку диалогов"><svg class="back-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+              <div class="buyer-avatar" id="buyerAvatar">П</div>
+              <div class="buyer-info">
+                <div class="buyer-line">
+                  <h2 id="buyerName">Покупатель</h2>
+                  <small id="chatReportStatus" role="status">Статус отчёта уточняется</small>
+                </div>
+                <p><span id="buyerArticle"></span><i>·</i><span id="buyerAccount"></span></p>
+              </div>
+              <div class="conversation-actions">
+                <button type="button" id="orderButton" aria-describedby="headerOrder" aria-haspopup="dialog">
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#nav-orders"></use></svg>О заказе</button>
+                <div class="chat-report-action">
+                  <button id="reportButton" type="button" aria-haspopup="dialog" aria-describedby="chatReportStatus">Открыть отчёт</button></div>
+              </div>
+            </header>
+
+            <div class="conversation-context" role="group" aria-label="Быстрые действия">
+              <div id="headerOrder" hidden><span>Загрузка…</span></div>
+              <button type="button" id="headerReturn" class="chat-summary-item" aria-haspopup="dialog" aria-describedby="headerReturnInfo" title="Открыть возврат">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#nav-returns"></use></svg><strong>Возврат</strong><span id="headerReturnInfo" hidden>Загрузка…</span>
+              </button>
+              <button type="button" id="headerReview" class="chat-summary-item" aria-haspopup="dialog" aria-describedby="headerReviewInfo" title="Открыть отзыв">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#nav-reviews"></use></svg><strong>Отзыв</strong><span id="headerReviewInfo" hidden>Загрузка…</span>
+              </button>
+              <button type="button" id="askProductAI" aria-label="Консультант" aria-haspopup="dialog" aria-describedby="chatConsultantHint">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3.5a8.6 8.6 0 0 0-7 13.6L4 21l4.4-1.6A8.6 8.6 0 1 0 12 3.5Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.9"/><circle cx="9" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/><circle cx="15" cy="12" r="1.1"/></svg>
+                Консультант<small id="chatConsultantHint" hidden>Подготовить черновик</small>
+              </button>
+            </div>
+
+            <div class="messages" id="messages"></div>
+
+            <footer class="composer">
+              <details class="quick-note" id="quickNote">
+                <summary>Внутренняя заметка <span>Покупатель это не увидит</span></summary>
+                <textarea id="quickNoteText" maxlength="10000" aria-label="Внутренняя заметка" placeholder="Заметка для сотрудников по этому чату"></textarea>
+                <div class="quick-note-actions"><small id="quickNoteState">Заметка ещё не загружена.</small><button type="button" id="saveQuickNote">Сохранить</button></div>
+              </details>
+              <p class="mobile-read-only-notice" role="status">Только просмотр — отправка недоступна</p>
+              <div class="template-row" id="templateButtons"></div>
+              <div class="composer-box">
+                <textarea id="messageInput" rows="1" aria-label="Сообщение покупателю" maxlength="1000" placeholder="Сообщение покупателю…"></textarea>
+                <div>
+                  <span id="draftState" role="status"></span>
+                  <button type="button" class="secondary" id="newSendIntent" hidden>Новая попытка после сверки</button>
+                  <button id="sendButton">Отправить <kbd>Ctrl ↵</kbd></button>
+                </div>
+              </div>
+            </footer>
+          </div>
+        </section>
+
+        <aside class="case-sidebar" id="caseSidebar" aria-label="Карточка обращения">
+          <div class="case-sidebar-head"><h2>Данные по диалогу</h2></div>
+          <div class="case-sidebar-empty" id="caseSidebarEmpty">Выберите чат, чтобы увидеть заказ, возврат и отзыв.</div>
+          <div class="case-sidebar-content hidden" id="caseSidebarContent">
+            <div class="case-sidebar-buyer"><span class="case-sidebar-avatar" id="caseSidebarAvatar">П</span><div><strong id="caseSidebarBuyer">Покупатель</strong><small id="caseSidebarAccount">Кабинет</small></div></div>
+            <nav class="case-sidebar-tabs" aria-label="Разделы карточки" role="tablist">
+              <button type="button" class="active" data-case-tab="order" role="tab" aria-selected="true">Заказ</button>
+              <button type="button" data-case-tab="return" role="tab" aria-selected="false">Возврат</button>
+              <button type="button" data-case-tab="review" role="tab" aria-selected="false">Отзыв</button>
+            </nav>
+            <section class="case-summary-section" data-case-page="order" role="tabpanel"><h3>Заказ</h3><div><span>Товар</span><strong id="caseSummaryProduct">—</strong></div><div><span>Артикул WB</span><strong id="caseSummaryArticle">—</strong></div><div><span>Цена покупки</span><strong id="caseSummaryPrice">—</strong></div><div><span>Дата заказа</span><strong id="caseSummaryDate">—</strong></div><div><span>Статус</span><strong id="caseSummaryOrderStatus">Не передан WB</strong></div><small id="caseSummaryOrderSource">Загрузка из локальной базы…</small></section>
+            <section class="case-summary-section hidden" data-case-page="return" role="tabpanel"><h3>Возврат</h3><div><span>Статус</span><strong id="caseSummaryReturn">Не передан WB</strong></div><div><span>Заявка от</span><strong id="caseSummaryReturnDate">Не передана</strong></div></section>
+            <section class="case-summary-section hidden" data-case-page="review" role="tabpanel"><h3>Отзыв</h3><div><span>Статус</span><strong id="caseSummaryReview">Статус не определён</strong></div><div><span>Оценка выбранного отзыва</span><strong id="caseSummaryRating">—</strong></div><div><span>Изменения</span><strong id="caseSummaryReviewChanged">Не подтверждены</strong></div><div><span>Замечен CRM</span><strong id="caseSummaryReviewObserved">—</strong></div>
+            <section class="review-lookup hidden" id="caseReviewLookup" role="status"></section>
+            <section id="caseReviewVersions">
+              <section class="info-card review-copy" data-first-block><h3 data-first-title>Первая версия, сохранённая CRM</h3><p class="block-provenance" data-first-meta></p><p data-first-text></p></section>
+              <section class="info-card review-copy" data-current-block><h3 data-current-title>Текущая версия</h3><p class="block-provenance" data-current-meta></p><p data-current-text></p></section>
+              <section data-review-links></section>
+            </section>
+            <button class="review-supplement" type="button" disabled title="WB пока не передал подтверждённый метод для этого действия">Попросить дополнить отзыв</button><small id="reviewSupplementStatus">Доступность запроса пока не подтверждена. Отправка не подключена.</small></section>
+            <button type="button" class="case-summary-open" id="caseSummaryOpen">Открыть полную карточку</button>
+          </div>
+        </aside>
+      </section>
+    </section>
+  </main>
+
+  <div class="backdrop hidden" id="settingsModal">
+    <section class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <header>
+        <div><h2 id="settingsTitle">Настройки</h2></div>
+        <button type="button" data-close="settingsModal" aria-label="Закрыть настройки"><svg class="action-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
+      </header>
+      <div class="settings-layout">
+        <nav class="settings-nav" aria-label="Разделы настроек">
+          <button class="active" data-settings-tab="appearance"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.3" fill="currentColor" fill-opacity=".2"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><span>Внешний вид</span></button>
+          <button data-settings-tab="accounts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v10h16V10M8 20v-6h5v6M3 9l2-6h14l2 6" fill="currentColor" fill-opacity=".13"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M3 9h18"/></svg><span>Кабинеты</span></button>
+          {% if request.state.auth_user %}<button data-settings-tab="security"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3" fill="currentColor" fill-opacity=".15"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14v3"/></svg><span>Безопасность</span></button>{% endif %}
+          <button data-settings-tab="integrations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12v3a6 6 0 0 1-12 0Z" fill="currentColor" fill-opacity=".15"/><path d="M4 8h16M9 8V3m6 5V3m-3 14v4"/></svg><span>Интеграции</span></button>
+          <button data-settings-tab="sources"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="8" ry="3" fill="currentColor" fill-opacity=".15"/><path d="M4 5.5v13c0 4 16 4 16 0v-13M4 12c0 4 16 4 16 0"/></svg><span>Источники данных</span></button>
+          <button data-settings-tab="ai"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7Z" fill="currentColor" fill-opacity=".2"/></svg><span>Автоматизация</span></button>
+          <button data-settings-tab="workspace"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2.5" fill="currentColor" fill-opacity=".13"/><path d="M12 17v4M8 21h8M8 4v13"/></svg><span>Рабочее место</span></button>
+          <button data-settings-tab="templates"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3" fill="currentColor" fill-opacity=".12"/><path d="M8 8h8M8 12h8M8 16h4"/></svg><span>Шаблоны</span></button>
+        </nav>
+        <div class="settings-content">
+          <section class="settings-panel" data-settings-panel="appearance">
+            <h3>Тема интерфейса</h3>
+            <p>Настройка сохраняется в этом браузере.</p>
+            <div class="theme-options">
+              <button type="button" data-theme-choice="light"><i class="style-chip" aria-hidden="true"></i><span><b>Светлая</b><small>Белый фон и мягкие фиолетовые выделения</small></span></button>
+              <button type="button" data-theme-choice="dark"><i class="style-chip" aria-hidden="true"></i><span><b>Тёмная</b><small>Тёмный фон без изменения структуры CRM</small></span></button>
+              <button type="button" data-theme-choice="line"><i class="style-chip" aria-hidden="true"></i><span><b>Линия</b><small>Белый фон и тонкие контуры</small></span></button>
+              <button type="button" data-theme-choice="lilac"><i class="style-chip" aria-hidden="true"></i><span><b>Сирень</b><small>Мягкие оттенки и яркие ответы</small></span></button>
+              <button type="button" data-theme-choice="berry"><i class="style-chip" aria-hidden="true"></i><span><b>Черника</b><small>Тёмное меню и светлая переписка</small></span></button>
+            </div>
+            <div class="developer-themes hidden" id="developerThemes">
+              <div class="developer-heading"><span>ЭКСПЕРИМЕНТАЛЬНЫЕ ТЕМЫ</span><small>Доступны только владельцу CRM</small></div>
+              <div class="theme-options developer-theme-options">
+                <button type="button" data-theme-choice="dota"><i class="style-chip" aria-hidden="true"></i><span><b>Dota</b><small>Красные акценты и игровые иконки</small></span></button>
+                <button type="button" data-theme-choice="elden"><i class="style-chip" aria-hidden="true"></i><span><b>Elden Ring</b><small>Золотые акценты и фон Междуземья</small></span></button>
+              </div>
+            </div>
+          </section>
+          <section class="settings-panel hidden" data-settings-panel="accounts">
+            {% if request.state.auth_user %}{% include "cabinet_preferences.html" %}{% else %}
+            <h3>Отображаемые кабинеты</h3>
+            <p>Можно скрыть лишний кабинет из переключателя, не удаляя его данные.</p>
+            {% endif %}
+            {% if request.state.auth_user %}<details class="cabinet-health" {% if not operations_access %}hidden{% endif %}>
+              <summary>Состояние подключённых кабинетов</summary>{% endif %}
+            <div class="account-cards" id="accountCards"></div>
+            {% if request.state.auth_user %}</details>{% endif %}
+            <label class="settings-field"><span>Кабинет при запуске</span><select id="defaultAccount"></select></label>
+          </section>
+          {% if request.state.auth_user %}<section class="settings-panel hidden" data-settings-panel="security">
+            {% include "security.html" %}
+          </section>{% endif %}
+          <section class="settings-panel hidden" data-settings-panel="integrations">
+            <h3>Интеграции</h3>
+            {% if cabinet_roster %}
+            {% if local_integrations %}
+            <div id="ownerTokenJump" class="api-token-card cabinet-registration" hidden>
+              <label class="settings-field">API-токен WB для кабинета
+                <select aria-label="Выберите кабинет для токена"></select>
+              </label>
+              <button type="button" disabled>Перейти к полю токена</button>
+            </div>
+            {% else %}
+            <div class="api-token-card cabinet-registration" id="tokenAccessInfo">
+              <strong>Ввод токенов доступен через защищённое подключение</strong>
+              <p>Откройте локальную ссылку CRM на ноутбуке, где запущен SSH-туннель. Войдите под владельцем и выберите кабинет в разделе «Интеграции».</p>
+              <small>Здесь можно посмотреть список кабинетов. Результаты загрузки доступны в разделе «Источники данных».</small>
+            </div>
+            {% endif %}
+            <details id="onboardingRoster" class="api-token-card cabinet-registration">
+              <summary>Справочник пульта · {{ cabinet_roster|length }}</summary>
+              <ul>
+              {% for item in cabinet_roster %}
+                <li><span>{{ item.name }}</span></li>
+              {% endfor %}
+              </ul>
+            </details>
+            {% endif %}
+            {% if local_integrations %}
+            {% if owner %}
+            <details id="cabinetRegistration" class="api-token-card cabinet-registration" hidden>
+              <summary>Добавить кабинет WB</summary>
+              {% include "cabinet_preparation.html" %}
+              <form id="cabinetRegistrationForm">
+                <label>Название кабинета<input name="name" required maxlength="160" autocomplete="off"></label>
+                <label>SID продавца WB<input name="supplier_id" required maxlength="36" autocapitalize="off" autocomplete="off" spellcheck="false"
+                  pattern="[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}" aria-describedby="cabinetSidHint"></label>
+                <small id="cabinetSidHint">UUID из кабинета продавца WB. API-токен можно добавить после регистрации.</small>
+                <button type="submit">Зарегистрировать кабинет</button>
+              </form>
+            </details>
+            <p id="cabinetRegistrationStatus" role="status" hidden></p>
+            {% if owner and request.state.auth_user.owner_factor %}
+            <details id="cabinetReadiness" class="api-token-card cabinet-registration">
+              <summary>Проверить подключение существующего ИП</summary>
+              <label>Кабинет CRM<select data-registry-account></select></label>
+              <div data-registry-info></div>
+              <form data-link-existing hidden>
+                <label>SID выбранного продавца WB<input name="sid" autocomplete="off" autocapitalize="off" spellcheck="false"
+                  required maxlength="36" pattern="[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}"></label>
+                <button type="submit">Привязать SID к выбранному ИП</button>
+              </form>
+              <button type="button" class="secondary" data-reading-toggle hidden></button>
+              <p data-registry-status role="status"></p>
+              <button type="button" class="secondary" data-registry-refresh>Обновить состояние</button>
+            </details>
+            {% endif %}
+            {% endif %}
+            {% if owner and request.state.auth_user.owner_factor %}
+            <details class="api-token-card cabinet-registration">
+              <summary>Какие права нужны для чтения</summary>
+              <p>Включите доступ на чтение к нужным категориям WB. Для чатов, вопросов, отзывов и возвратов нужны соответствующие разделы. Для данных о заказах могут понадобиться «Статистика» и «Аналитика».</p>
+              <p>CRM проверит, что токен принадлежит выбранному продавцу. После сохранения значение будет скрыто.</p>
+            </details>
+            {% endif %}
+            <div class="api-token-cards" id="apiTokenCards"><p class="settings-muted">Проверяем доступность настройки…</p></div>
+            {% else %}
+            <div id="apiTokenCards" hidden></div>
+            {% if not cabinet_roster %}<p>Подключениями управляет владелец CRM.</p>{% endif %}
+            {% endif %}
+          </section>
+          <section class="settings-panel hidden" data-settings-panel="sources">
+            <h3>Источники данных</h3>
+            <p>Данные остаются в CRM при ошибке WB. Здесь видно, когда каждый источник проверялся и когда он последний раз передал данные.</p>
+            <div id="syncSourcePanel" aria-live="polite"><p class="settings-muted">Загружаем состояние источников…</p></div>
+          </section>
+          <section class="settings-panel hidden" data-settings-panel="ai">
+            <h3>Автоматизация</h3>
+            <p>Общие правила и разрешения по кабинетам. Все изменения видны сотрудникам в истории.</p>
+            <div class="ai-settings-content" id="aiSettingsContent" aria-live="polite"><p class="settings-muted">Загружаем настройки…</p></div>
+          </section>
+          <section class="settings-panel hidden" data-settings-panel="workspace">
+            <h3>Рабочее место</h3>
+            <p>Параметры действуют только для текущего сотрудника и браузера.</p>
+            <label class="toggle-row"><span><b>Сохранять черновики</b><small>Восстанавливать текст отдельно для каждого чата</small></span><input type="checkbox" id="saveDrafts" checked></label>
+            <label class="toggle-row"><span><b>Показывать текст сообщения</b><small>Предпросмотр последнего сообщения в списке диалогов</small></span><input type="checkbox" id="showPreviews" checked></label>
+            <label class="settings-field"><span>Отправка сообщения</span><select id="sendMode"><option value="ctrl">Ctrl + Enter</option><option value="enter">Enter</option></select></label>
+          </section>
+          <section class="settings-panel hidden" data-settings-panel="templates">
+            <h3>Шаблоны ответов</h3>
+            <p>Добавленные шаблоны появятся над полем сообщения.</p>
+            <div class="template-settings-list" id="templateSettingsList"></div>
+            <div class="template-editor">
+              <label for="templateScope">Кому доступен шаблон</label>
+              <select id="templateScope"><option value="personal">Личный</option></select>
+              <input id="templateTitle" maxlength="40" placeholder="Название шаблона">
+              <textarea id="templateText" maxlength="1000" placeholder="Текст ответа"></textarea>
+              <button id="addTemplate"><svg><use href="#icon-plus"></use></svg>Добавить шаблон</button>
+              <small id="templateStatus" role="status" aria-live="polite"></small>
+            </div>
+          </section>
+        </div>
+      </div>
+      <footer><button class="secondary" data-close="settingsModal">Готово</button></footer>
+    </section>
+  </div>
+
+  <div class="drawer-backdrop hidden" id="orderDrawer">
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="orderTitle" aria-describedby="orderSubtitle">
+      <header>
+        <div><h2 id="orderTitle">О заказе</h2><p id="orderSubtitle"></p></div>
+        <button type="button" data-close="orderDrawer" aria-label="Закрыть карточку заказа"><svg class="action-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
+      </header>
+      <nav class="drawer-tabs" role="tablist" aria-label="Разделы карточки обращения">
+        <button class="active" type="button" data-order-tab="order" aria-selected="true">Заказ</button>
+        <button type="button" data-order-tab="return" aria-selected="false">Возврат</button>
+        <button type="button" data-order-tab="review" aria-selected="false">Отзыв</button>
+        <button type="button" data-order-tab="photo" aria-selected="false">Фото</button>
+        <button type="button" data-order-tab="note" aria-selected="false">Заметка</button>
+      </nav>
+      <div class="drawer-panels">
+      <div class="drawer-body" data-order-panel="order">
+        <section class="product-card">
+          <div class="product-media">
+            <img class="hidden" id="drawerProductImage" alt="Фото товара">
+            <span id="drawerProductPlaceholder">Т</span>
+          </div>
+          <div class="product-summary">
+            <small id="drawerProductSource">Товар</small>
+            <h3 id="drawerProduct">—</h3>
+            <p id="drawerArticle">—</p>
+            <div class="product-tags" id="drawerProductTags"></div>
+          </div>
+        </section>
+
+        <details id="orderSyncDetails">
+          <summary>Обновление данных</summary>
+          <div class="product-api-state" id="productApiState" role="status">Загрузка данных заказа…</div>
+        </details>
+
+        <section class="info-card hidden" id="productOrderCard">
+          <h3>Данные из чата и заказа</h3>
+          <p class="block-provenance" id="drawerOrderProvenance">Источник не определён</p>
+          <dl>
+            <div><dt>Цена покупки</dt><dd class="price-accent" id="drawerOrderPrice">—</dd></div>
+            <div><dt>Номер заказа</dt><dd id="drawerOrderId">—</dd></div>
+            <div><dt>RID заказа</dt><dd id="drawerOrderRid">—</dd></div>
+            <div><dt>Дата заказа</dt><dd id="drawerOrderDate">—</dd></div>
+            <div><dt>Статус заказа</dt><dd id="drawerOrderStatus">—</dd></div>
+            <div><dt>Статус доставки WB</dt><dd id="drawerDeliveryStatus">—</dd></div>
+            <div><dt>Модель продажи</dt><dd id="drawerSaleModel">—</dd></div>
+            <div><dt>Склад</dt><dd id="drawerWarehouse">—</dd></div>
+            <div><dt>ПВЗ / офис</dt><dd id="drawerOffice">—</dd></div>
+            <div><dt>Запрошен возврат</dt><dd id="drawerNeedRefund">—</dd></div>
+          </dl>
+          <dl id="drawerOrderEvents"></dl>
+          <p id="drawerOrderMissing" class="block-provenance hidden">WB не передал цену покупки в чате.</p>
+        </section>
+
+        <section class="info-card hidden" id="drawerSalesReport" aria-labelledby="drawerSalesReportTitle">
+          <h3 id="drawerSalesReportTitle">Отчёт о реализации WB</h3>
+          <p class="block-provenance" id="drawerSalesReportObserved"></p>
+          <div class="sales-report-rows" id="drawerSalesReportRows"></div>
+        </section>
+
+        <section class="info-card hidden" id="reviewOrderFacts">
+          <h3>Данные из связанного отзыва</h3>
+          <dl><div><dt>Последний заказ по данным WB</dt><dd id="reviewOrderDate">—</dd></div>
+          <div><dt>Статус заказа из отзыва</dt><dd id="reviewOrderStatus">—</dd></div></dl>
+        </section>
+
+        <section class="info-card hidden" id="productPriceCard">
+          <h3>Текущие цены товара</h3>
+          <p class="block-provenance" id="drawerPriceProvenance">Источник не определён</p>
+          <dl>
+            <div><dt>Цена продавца</dt><dd id="drawerBasePrice">—</dd></div>
+            <div><dt>Со скидкой продавца</dt><dd class="price-accent" id="drawerDiscountedPrice">—</dd></div>
+            <div><dt>WB Клуб</dt><dd id="drawerClubPrice">—</dd></div>
+            <div><dt>Скидка продавца</dt><dd id="drawerDiscount">—</dd></div>
+            <div><dt>Скидка WB Клуба</dt><dd id="drawerClubDiscount">—</dd></div>
+          </dl>
+          <div class="drawer-size-prices" id="drawerSizePrices"></div>
+        </section>
+
+        <section class="info-card hidden" id="productDetailsCard">
+          <h3>Информация о товаре</h3>
+          <p class="block-provenance" id="drawerProductProvenance">Источник не определён</p>
+          <dl>
+            <div><dt>Бренд</dt><dd id="drawerBrand">—</dd></div>
+            <div><dt>Категория</dt><dd id="drawerSubject">—</dd></div>
+            <div><dt>Артикул продавца</dt><dd id="drawerVendorCode">—</dd></div>
+            <div><dt>Габариты</dt><dd id="drawerDimensions">—</dd></div>
+            <div><dt>Вес</dt><dd id="drawerWeight">—</dd></div>
+            <div><dt>Обновлено в WB</dt><dd id="drawerProductUpdated">—</dd></div>
+          </dl>
+        </section>
+
+        <section class="info-card hidden" id="drawerProductFeedback" aria-labelledby="drawerProductFeedbackTitle">
+          <h3 id="drawerProductFeedbackTitle">Отзывы о товаре</h3>
+          <div id="drawerProductFeedbackContent"></div>
+        </section>
+
+        <section class="info-card hidden" id="drawerSellerProduct" aria-labelledby="drawerSellerProductTitle">
+          <h3 id="drawerSellerProductTitle">Дополнительные сведения о товаре</h3>
+          <div id="drawerSellerProductContent"></div>
+        </section>
+
+        <section class="info-card hidden" id="productDescriptionCard">
+          <h3>Описание</h3>
+          <p class="product-description" id="drawerDescription">—</p>
+          <div class="characteristics" id="drawerCharacteristics"></div>
+        </section>
+      </div>
+
+      <div class="drawer-body hidden" data-order-panel="return">
+        <div class="drawer-section-heading"><h3 id="drawerReturnHeading">Заявка покупателя</h3></div>
+        <div class="read-only-mark" id="returnReadOnly">Только просмотр</div>
+        <label id="drawerClaimPicker" class="rd-claim-picker hidden">Заявка по этому заказу
+          <select id="drawerClaimNumber"></select>
+        </label>
+        <a id="drawerClaimLink" class="rd-open hidden">Открыть заявку в CRM</a>
+        <section class="info-card drawer-primary-card" data-return-deadline-card>
+          <div id="drawerReturnDeadline"></div>
+          <dl>
+            <div><dt>Номер заявки</dt><dd id="drawerReturnNumber">Не передан</dd></div>
+            <div><dt>Статус</dt><dd id="drawerReturnStatus">Не передан</dd></div>
+            <div><dt>Создана</dt><dd id="drawerReturnCreated">Не передано</dd></div>
+            <div><dt>Артикул WB</dt><dd id="drawerReturnNmId">Не передан</dd></div>
+            <div><dt>Источник</dt><dd id="drawerReturnSource">Не передан</dd></div>
+            <div><dt>Проверено</dt><dd id="drawerReturnFreshness">Не передано</dd></div>
+            
+          </dl>
+        </section>
+        <section class="info-card hidden" id="drawerReturnHistory"><h3>Операции возврата по заказу</h3><p class="block-provenance">Дата операции и цена из отчёта WB</p><dl id="drawerReturnOperations"></dl></section>
+        <section class="info-card hidden" id="drawerSalesReturns" aria-labelledby="drawerSalesReturnsTitle">
+          <h3 id="drawerSalesReturnsTitle">Возвраты из отчёта о реализации WB</h3>
+          <p class="block-provenance" id="drawerSalesReturnsObserved"></p>
+          <p class="block-provenance hidden" id="drawerSalesReturnsOverlap">Строки с совпадающими датой, суммой и валютой уже показаны в операциях выше.</p>
+          <div class="sales-report-rows" id="drawerSalesReturnsRows"></div>
+        </section>
+        <section class="info-card hidden" id="drawerReturnDescriptionCard">
+          <h3>Комментарий покупателя</h3>
+          <p class="return-description" id="drawerReturnDescription">—</p>
+        </section>
+        <section class="info-card hidden" id="drawerReturnExtraCard">
+          <h3>Детали заявки из кабинета WB</h3>
+          <dl id="drawerReturnExtras"></dl>
+        </section>
+        <div class="drawer-empty-state" id="drawerReturnNotice">Заявки на возврат загружаются в фоне.</div>
+        <div id="chatReturnDecision"></div>
+      </div>
+
+      <div class="drawer-body hidden" data-order-panel="review">
+        <template id="reviewLookupTemplate">
+          <span class="review-lookup-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M12 3.1 14.8 9l6.5.85-4.75 4.55 1.17 6.45L12 17.7l-5.72 3.15 1.17-6.45L2.7 9.85 9.2 9Z"/>
+            </svg>
+          </span>
+          <div><strong></strong><p></p></div>
+        </template>
+        <div id="drawerReviewLookup" class="review-lookup hidden" role="status"></div>
+        <section class="info-card drawer-primary-card">
+          <dl>
+            <div><dt>Дата отзыва</dt><dd id="drawerReviewPublished">—</dd></div>
+            <div><dt>Статус отзыва</dt><dd id="drawerReviewStatus">Не передан</dd></div>
+            <div><dt>Подтверждён</dt><dd id="drawerReviewObserved">—</dd></div>
+            <div><dt>Оценка выбранного отзыва</dt><dd id="drawerReviewRating">Не передана</dd></div>
+          </dl>
+          <details><summary>Источник статуса</summary><dl>
+            <div><dt>Источник</dt><dd id="drawerReviewSource">Не подтверждён</dd></div>
+            <div><dt>Исходный статус WB</dt><dd id="drawerReviewRaw">Не передан</dd></div>
+          </dl></details>
+        </section>
+        <section id="drawerReviewConflict" class="info-card review-conflict hidden"><h3>Конфликт источников</h3><div id="drawerReviewConflictText"></div></section>
+        <section id="drawerVersionPair">
+              <section class="info-card review-copy" data-first-block><h3 data-first-title>Первая версия, сохранённая CRM</h3><p class="block-provenance" data-first-meta></p><p id="drawerOriginalReview" data-first-text></p></section>
+              <section class="info-card review-copy" data-current-block><h3 data-current-title>Текущая версия</h3><p class="block-provenance" data-current-meta></p><p id="drawerCurrentReview" data-current-text></p></section>
+              <section data-review-links></section>
+            </section>
+          <section class="info-card review-copy hidden" id="drawerSellerAnswerCard"><h3>Ответ продавца</h3><p id="drawerSellerAnswer"></p><p class="block-provenance" id="drawerSellerAnswerMeta"></p></section>
+      </div>
+
+      <div class="drawer-body hidden" data-order-panel="photo">
+          <div class="drawer-section-heading"><h3>Фото и видео</h3></div>
+          <section class="info-card hidden" id="reviewMediaCard"><h3>К отзыву</h3><div class="photo-grid" id="drawerReviewMedia"></div></section>
+          <section class="info-card hidden" id="returnMediaCard"><h3>К возврату</h3><div class="photo-grid" id="drawerReturnMedia"></div></section>
+          <h3>Из диалога</h3>
+        <div class="photo-grid" id="drawerPhotos"></div>
+        <button type="button" class="secondary hidden" id="drawerEarlierPhotos">Загрузить ранние сообщения и вложения</button>
+      </div>
+
+      <div class="drawer-body hidden" data-order-panel="note">
+        <div class="drawer-section-heading"><h3><label for="internalNoteText">Внутренняя заметка</label></h3><p>Видна только сотрудникам.</p></div>
+        <section class="info-card">
+          <textarea id="internalNoteText" maxlength="10000" placeholder="Добавьте внутреннюю заметку по этому обращению"></textarea>
+          <div class="return-actions"><button type="button" id="saveInternalNote">Сохранить заметку</button></div>
+          <p class="action-hint" id="internalNoteState">Заметка ещё не загружена.</p>
+        </section>
+      </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="backdrop hidden" id="askProductModal">
+    <section class="modal ask-product-modal" role="dialog" aria-modal="true" aria-labelledby="askProductTitle">
+      <header><div><h2 id="askProductTitle">Консультант</h2><p>Вопрос о товаре сохраняется в этом браузере.</p></div><button type="button" data-close="askProductModal" aria-label="Закрыть окно консультанта"><svg class="action-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button></header>
+      <div class="ask-product-body">
+        <label>Артикул WB <input id="aiArticle" inputmode="numeric" autocomplete="off" placeholder="Введите артикул"></label>
+        <label>Вопрос <textarea id="aiQuestion" maxlength="4000" placeholder="Что нужно узнать о товаре?"></textarea></label>
+        <p>Черновик ответа в чате запрашивается отдельно. Артикул и вопрос из этой формы в пульт не передаются.</p>
+        <button type="button" class="secondary" data-pult-chat>ИИ-черновик по переписке</button>
+      </div>
+      <footer><button class="secondary" data-close="askProductModal">Закрыть</button><button type="button" id="saveAiDraft">Сохранить черновик</button></footer>
+    </section>
+  </div>
+
+  <div class="backdrop hidden" id="reportModal">
+    <section class="modal manager-report-modal" role="dialog" aria-modal="true" aria-labelledby="reportTitle" aria-describedby="reportContext">
+      <header><div><h2 id="reportTitle">Внутренний отчёт</h2><p id="reportContext">Данные отчёта сохраняются только в локальной CRM.</p></div><button type="button" data-close="reportModal" aria-label="Закрыть отчёт"><svg class="action-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button></header>
+      <div class="report-body">
+        <div class="report-list" id="chatReportList"></div>
+        <button type="button" class="report-new hidden" id="newReport"><svg class="plus-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Создать отчёт</button>
+        <section class="report-follow-up hidden" id="reportFollowUp" aria-labelledby="reportFollowTitle">
+          <div><h3 id="reportFollowTitle">Повторное обращение</h3><p id="reportFollowState" role="status"></p></div>
+          <button type="button" class="report-new" id="finishFollowUp">Завершить повторную обработку</button>
+        </section>
+        <form id="reportForm" class="hidden" autocomplete="off">
+          <details id="reportRelated" class="info-card hidden"><summary>Данные товара и обращения</summary><div id="reportRelatedContent"></div></details>
+          <div class="report-grid"><label>Дата<input name="report_date" type="date" required></label><label>Сотрудник<input name="employee_name" maxlength="120" placeholder="Имя сотрудника"></label></div>
+          <div class="report-grid"><label>Товар<input name="product_name" maxlength="300"></label><label>Артикул WB<input name="nm_id" maxlength="80"></label></div>
+          <label>Результат по негативу<select name="negative_result">
+            <option value="unresolved">Не определён</option><option value="deleted">Удалён покупателем</option>
+            <option value="rating_raised">Повышена оценка</option><option value="supplemented">Отзыв дополнен</option>
+            <option value="complaint_approved">Жалоба одобрена</option><option value="excluded">Исключён из рейтинга</option>
+            <option value="temporarily_hidden">Временно скрыт (промежуточный результат)</option>
+            <option value="generated">Сгенерирован</option><option value="other">Другой результат</option>
+          </select></label>
+          <label>ID связанного отзыва WB<input name="review_feedback_id" maxlength="180" placeholder="Если отзыв найден в этом кабинете"></label>
+          <section id="reportReplacement" class="hidden" aria-label="Проверка нового отзыва">
+            <label>ID нового отзыва WB<input name="replacement_feedback_id" maxlength="180" spellcheck="false" aria-describedby="reportReplacementHelp reportReplacementStatus" placeholder="Можно добавить позже"></label>
+            <p id="reportReplacementHelp">CRM засчитает результат, если новый отзыв найден в том же кабинете, артикул совпадает и дата публикации позже исходного отзыва. Черновик можно сохранить без ID.</p>
+            <p id="reportReplacementStatus" role="status"></p>
+            <a id="reportReplacementLink" class="hidden" target="_blank" rel="noopener">Открыть новый отзыв<svg class="external-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+          </section>
+          <label>Комментарий сотрудника<textarea name="comment" maxlength="10000" rows="4" placeholder="Что сделали и что дальше"></textarea></label>
+          <p class="report-save-state" id="reportSaveState" role="status">Черновик сохраняется автоматически.</p>
+          <section id="reportConflict" class="report-conflict hidden" aria-label="Одновременные изменения">
+            <strong>Это поле уже изменили</strong>
+            <div id="reportConflictValues"></div>
+            <div class="report-operation-actions">
+              <button type="button" id="useSavedReport">Взять из CRM</button>
+              <button type="button" class="secondary" id="keepReportEdit">Оставить моё</button>
+            </div>
+          </section>
+          <button type="button" class="secondary hidden" id="retryReportEdit">Повторить сохранение</button>
+          <button type="button" id="completeReport">Завершить отчёт</button>
+        </form>
+        <section class="report-exclusion" aria-label="Исключение из статистики">
+          <button type="button" class="secondary hidden" id="toggleReportExclusion">Завершить без негатива</button>
+          <p class="hidden" id="reportExclusionNote" role="status">Чат, отчёт и история сохранены. Отчёт и связанные с ним показатели исключены из статистики и экспорта.</p>
+        </section>
+        <section class="report-operations hidden" id="reportOperations" aria-labelledby="reportOperationsTitle">
+          <div class="report-section-head"><div><h3 id="reportOperationsTitle">Возвраты и расходы</h3><p>Каждый возврат и расход записывается отдельно по дате проведения.</p></div><button type="button" class="report-new" id="addReportOperation"><svg class="plus-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Добавить</button></div>
+          <div id="reportOperationsList" class="report-operation-list" aria-live="polite"></div>
+          <form id="reportOperationForm" class="report-operation-form hidden" autocomplete="off">
+            <h4 id="reportOperationFormTitle">Новая операция</h4>
+            <div class="report-grid"><label>Дата проведения<input name="operation_date" type="date" required></label><label>Вид операции<select name="operation_type" required>
+              {% for code, label in operation_types.items() %}
+              <option value="{{ code }}">{{ label }}{% if code in ("in_lk", "outside_lk") %} WB{% endif %}</option>
+              {% endfor %}
+            </select></label></div>
+            <div class="report-grid"><label>Фактическая сумма, ₽<input name="amount_rub" type="number" min="0.01" step="0.01" required></label><label data-operation-field="return_request_number">ID заявки WB<input name="return_request_number" maxlength="180"></label><label class="hidden" data-operation-field="return_phone">Телефон для возврата вне ЛК<input name="return_phone" maxlength="40" autocomplete="off"></label><label class="hidden" data-operation-field="purpose">Назначение расхода<input name="purpose" maxlength="2000"></label></div>
+            <details class="report-operation-links"><summary>Связанные ID, если известны</summary><div class="report-grid"><label>RID заказа<input name="order_rid" maxlength="180"></label><label>ID отзыва WB<input name="review_feedback_id" maxlength="180"></label></div></details>
+            <p class="report-save-state" id="reportOperationState">Сохраняются только фактически проведённые операции.</p>
+            <div class="report-operation-actions"><button type="submit" id="saveReportOperation">Добавить операцию</button><button type="button" class="secondary" id="cancelReportOperation">Отмена</button></div>
+          </form>
+        </section>
+        <details class="report-history hidden" id="reportHistory"><summary>История изменений отчёта</summary><div id="reportHistoryList" class="report-history-list"></div></details>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+  <script src="{{ url_for('static', path='reply-templates.js') }}?v={{ static_revision }}" defer></script>
+  {% include "cabinet_templates.html" %}
+  <script src="/static/question-templates.js?v={{ static_revision }}" defer></script>
+  <script src="/static/return-decision.js?v={{ static_revision }}" defer></script>
+  <script src="/static/return-deadlines.js?v={{ static_revision }}-manual-1216-2" defer></script>
+  <script src="/static/navigation-counts.js?v={{ static_revision }}-r1216-15" defer></script>
+  {% if owner %}
+  <script src="/static/cabinet-readiness.js?v={{ static_revision }}" defer></script>
+  {% if cabinet_roster and local_integrations %}<script src="/static/owner-token-jump.js?v=2" defer></script>{% endif %}
+  <script src="/static/cabinet-preparation.js?v={{ static_revision }}" defer></script>
+  {% endif %}
+  <script src="/static/cabinet-preferences.js?v={{ static_revision }}-r1216-13" defer></script>
+  <script src="/static/cabinet-picker.js?v={{ static_revision }}-r1216-28" defer></script>
+  <script src="{{ url_for('static', path='ai-controls.js') }}?v={{ static_revision }}-sol-v2-1" defer></script>
+  <script src="{{ url_for('static', path='ai-settings-panel.js') }}?v={{ static_revision }}-r1216-18" defer></script>
+  <script defer src="/static/customer-media.js?v={{ static_revision }}-gallery-1218-1"></script>
+  <script defer src="/static/support-themes.js?v={{ static_revision }}"></script>
+  <script defer src="/static/order-drawer-focus.js?v={{ static_revision }}"></script>
+  <script src="{{ url_for('static', path='chat-timing.js') }}?v={{ static_revision }}" defer></script>
+  <script src="{{ url_for('static', path='app.js') }}?v={{ static_revision }}-chat-gallery-1218-1" defer></script>
+  <script src="{{ url_for('static', path='sync_sources.js') }}?v={{ static_revision }}-sourcepartial1" defer></script>
+  <script defer src="/static/chat-panel-size.js?v={{ static_revision }}"></script>
+  <script defer src="/static/pult-drafts.js?v={{ static_revision }}-review-progress-30"></script>
+</body>
+</html>

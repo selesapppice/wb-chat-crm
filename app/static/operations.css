@@ -1,0 +1,40 @@
+:root{font:16px/1.5 Inter,"Segoe UI",sans-serif;color:#222330;background:#f7f7fa;color-scheme:light}
+*{box-sizing:border-box}body{margin:0}button,select{font:inherit}button,select,.tabs a{min-height:40px}
+a{color:#5633b3;text-underline-offset:3px}
+button,select{border:1px solid #d6d5e0;border-radius:9px;padding:8px 13px;background:white;color:#282333}
+button,summary{cursor:pointer}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid #7650dd;outline-offset:3px}
+.ops-top{min-height:62px;padding:12px max(20px,calc((100vw - 1140px)/2));background:white;border-bottom:1px solid #e6e5ec;display:flex;align-items:center;justify-content:space-between;gap:14px}
+.ops-top nav,.ops-brand{display:flex;align-items:center;gap:16px}.ops-brand{font-weight:700;gap:11px}.ops-brand i{display:block;width:24px;height:24px;border-radius:50%;background:#7451d9}
+main{width:min(1140px,100%);margin:auto;padding:28px 20px 60px}.ops-title,.list-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,3vw,34px);line-height:1.2;letter-spacing:-.03em}h2{font-size:20px}h3{font-size:16px}#freshness,.muted,.filters label,.list-head span{font-size:14px;color:#625e70}#freshness{margin-top:5px}
+.tabs{display:flex;gap:6px;border-bottom:1px solid #dedde6;margin:22px 0 18px}.tabs a{display:inline-flex;align-items:center;padding:8px 14px;text-decoration:none;color:#625e70;border-bottom:3px solid transparent;font-weight:600}.tabs a[aria-current=page]{color:#6032bd;border-color:#7848dd}
+.components{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px}
+.panel,.component{background:white;border:1px solid #e1dfe9;border-radius:14px;padding:18px}.panel{margin-top:14px}.component h3{color:#625e70;font-size:14px;font-weight:600}.component strong{display:block;margin:6px 0;font-size:20px;font-weight:650}.component small,.line small{display:block;color:#615c70;overflow-wrap:anywhere}
+.panel h2{margin-bottom:10px}.panel>div>.muted{margin:6px 0}.line{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-top:1px solid #efedf4}.line>.right{text-align:right}
+.pill{display:inline-flex;border-radius:8px;padding:3px 8px;font-size:13px;font-weight:650;background:#eeedf2;color:#59556a}.pill[data-tone=bad]{background:#fceae7;color:#9e3b2b}.pill[data-tone=warn]{background:#fff0d9;color:#825716}.pill[data-tone=ok]{background:#e8f4ec;color:#28603e}
+details{border-top:1px solid #ebe9f0;padding:10px 0}summary{font-weight:650}summary .muted{margin-left:8px;font-weight:400}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid #eeedf3;vertical-align:top}th{font-weight:600;color:#625e70}td:first-child{font-weight:550}
+.filters,#pages{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.filters label{display:grid;gap:4px}.filters select{max-width:100%}#pages{justify-content:center;align-items:center;margin-top:12px}
+#error{background:#fff0ed;color:#8f382c;padding:12px;border-radius:9px;margin:12px 0}
+.panel,.component{overflow-wrap:anywhere;min-width:0}
+.line>div{min-width:0}
+.filters label{max-width:100%}
+.scroll table:has(th:nth-child(5)){min-width:36rem}
+.ops-brand i{flex-shrink:0}
+.database-unavailable a{display:inline-flex;align-items:center;min-height:44px;max-width:100%;margin-top:8px}
+@media(max-width:600px){
+  .ops-top{flex-wrap:wrap}
+  .ops-top nav{flex:1 1 270px}
+}
+@media(max-width:600px){main{padding:18px 12px 44px}.ops-top{padding:10px 12px;align-items:flex-start}.ops-top nav{gap:8px;flex-wrap:wrap;font-size:14px}.ops-brand{font-size:14px}.components{grid-template-columns:repeat(2,minmax(0,1fr))}.component,.panel{padding:12px}.component strong{font-size:17px}.filters label{flex:1;min-width:130px}.line{flex-wrap:wrap}}
+
+/* Keep the dashboard tabs in place when the amount of data or refresh text changes. */
+html { scrollbar-gutter:stable; scrollbar-width:thin }
+@media (max-width: 410px) {
+  #freshness { min-height:3em }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .tabs a { transition:background-color .14s,color .14s }
+  :is(#activity,#status):not([hidden]) { animation:ops-fade .145s ease-out }
+  @keyframes ops-fade { from {opacity:.75} to {opacity:1} }
+}

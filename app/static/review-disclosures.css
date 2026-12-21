@@ -1,0 +1,203 @@
+/* Identical transport links in the list and the detail toolbar. */
+#toolbar .button-link.review-back {
+  max-width: 100%;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  gap: 8px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--action-stroke) 32%, var(--ws-surface, white));
+  background: var(--action-surface);
+  color: var(--action-ink);
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+#toolbar .review-back .ws-back {flex: none; width: 18px; height: 18px;}
+#toolbar .review-back:focus-visible {outline: 2px solid var(--action-focus); outline-offset: 2px;}
+
+/* Review actions in both the compact list and the detail card. */
+#content :is(.review-card[data-review-id], .question-card, .return-card[data-return-id]) {
+  --review-edge: color-mix(in srgb, var(--action-stroke) 32%, var(--ws-surface, white));
+  --review-status: color-mix(in srgb, var(--action-ink) 70%, var(--ws-text, #262136));
+  --review-pad: 14px;
+}
+
+#content .review-card .article-with-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  margin: 0;
+  line-height: 1.5;
+}
+#content .review-card .article-with-date > span { min-width: 0; overflow-wrap: anywhere; }
+#content .review-card .article-with-date > time { font-variant-numeric: tabular-nums; }
+#content .review-card[data-review-id] > .review-card-heading > .review-open {
+  margin-inline-start: auto;
+}
+#content .return-card > .review-row-actions { margin-top: 12px; }
+#content :is(.review-card[data-review-id], .return-card[data-return-id]) .review-open {
+  flex: none;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px var(--review-pad);
+  border: 1px solid var(--review-edge);
+  border-radius: 12px;
+  background: var(--action-surface);
+  color: var(--action-ink);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 700;
+}
+#content :is(.review-card[data-review-id], .return-card[data-return-id]) .review-open::after {
+  content: "";
+  width: 17px;
+  height: 17px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12h16m-7-7 7 7-7 7' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+#content :is(.review-card[data-review-id], .return-card[data-return-id]) .review-open:is(:hover, :focus-visible) {
+  background: var(--action-hover);
+  border-color: var(--action-stroke);
+}
+#content :is(.review-card[data-review-id], .return-card[data-return-id]) .review-open:active { background: var(--action-selected); }
+#content :is(.review-card[data-review-id], .return-card[data-return-id]) .review-open:focus-visible { outline: 2px solid var(--action-focus); }
+
+/* Keep the header in the same position while native details opens/closes.
+   Only direct children are styled, leaving nested history controls untouched. */
+#content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor) {
+  container: review-action / inline-size;
+  margin: 8px 0 0;
+  padding: 0 var(--review-pad);
+  border: 1px solid var(--review-edge);
+  border-radius: 12px;
+  background: var(--ws-surface, white);
+}
+#content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor) > summary {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) max-content 18px;
+  align-items: center;
+  gap: 3px 10px;
+  min-height: 46px;
+  margin-inline: calc(-1 * var(--review-pad));
+  padding: 9px var(--review-pad);
+  border-radius: 11px;
+  background: var(--action-surface);
+  color: var(--action-ink);
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+#content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor) > summary > span:last-child {
+  grid-area: 1 / 3;
+  min-width: 106px;
+  margin: 0;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--action-stroke) 14%, transparent);
+  color: var(--review-status);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+#content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor) > summary::before,
+#content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor) > summary::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  background: currentColor;
+  color: inherit;
+  mask: var(--glyph) center/contain no-repeat;
+}
+#content .review-card[data-review-id] > .negative-reasons > summary::before {
+  --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 4a1 1 0 0 1 1-1h8l9 9a1 1 0 0 1 0 1.4L13.4 21a1 1 0 0 1-1.4 0l-9-9ZM8 7.5a.5.5 0 1 0 0 1 .5.5 0 1 0 0-1Z' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+#content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor) > summary::after {
+  --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m5 9 7 7 7-7' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  grid-column: 4;
+  transform: none;
+  transition: none;
+}
+#content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor)[open] {
+  border-color: var(--action-stroke);
+}
+#content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor)[open] > summary {
+  --action-hover: color-mix(in srgb, var(--action-selected) 90%, var(--action-stroke));
+  background: var(--action-selected);
+}
+#content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor)[open] > summary::after {
+  transform: rotate(180deg);
+}
+#content .review-card[data-review-id] > .negative-reasons > .negative-reasons-body { padding: var(--review-pad) 0; }
+#content .review-card[data-review-id] > .negative-reasons [data-negative-form] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--review-pad);
+}
+#content .review-card:is([data-review-id], [data-question-id]) > .reply-editor > :is(.reply-send-note, .draft-confirm) { margin-bottom: var(--review-pad); }
+
+/* A narrow product column needs the same treatment as a phone. */
+@container review-action (width < 400px) {
+  #content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor) > summary {
+    grid-template-columns: 18px minmax(0, 1fr) 18px;
+    gap: 2px 8px;
+    min-height: 60px;
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+  #content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor) > summary > span:last-child {
+    grid-area: 2 / 2;
+    min-width: 0;
+    padding: 0;
+    background: transparent;
+    text-align: left;
+    white-space: normal;
+  }
+  #content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor) > summary::before { grid-row: 1 / 3; }
+  #content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor) > summary::after { grid-area: 1 / 3 / 3; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #content :is(.review-card[data-review-id], .return-card[data-return-id]) .review-open,
+  #content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor),
+  #content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor) > summary {
+    transition: background-color .15s, border-color .15s;
+  }
+  #content :is(.review-card[data-review-id], .return-card[data-return-id]) .review-open::after,
+  #content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor) > summary::after {
+    transition: transform .18s ease-out;
+  }
+  #content :is(.review-card[data-review-id], .return-card[data-return-id]) .review-open:hover::after { transform: translateX(2px); }
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    #content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor)::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      block-size: 0;
+      opacity: 0;
+      transition: block-size .18s ease-out, opacity .14s, content-visibility .18s allow-discrete;
+    }
+    #content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor)[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
+  }
+}
+@media (forced-colors: active) {
+  #content :is(.review-card[data-review-id], .return-card[data-return-id]) .review-open::after,
+  #content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor) > summary::before,
+  #content .review-card:is([data-review-id], [data-question-id]) > :is(.negative-reasons, .reply-editor) > summary::after {
+    forced-color-adjust: none;
+    color: ButtonText;
+  }
+}

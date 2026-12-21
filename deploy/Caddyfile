@@ -1,0 +1,8 @@
+crm.example.com {
+    encode zstd gzip
+    header {
+        Strict-Transport-Security "max-age=86400"
+        X-CRM-Environment "test"
+    }
+    reverse_proxy 127.0.0.1:8814
+}

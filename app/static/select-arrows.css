@@ -1,0 +1,143 @@
+/* The same 16px glyph and trailing gutter for native and custom pickers. */
+:root {
+  --crm-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%2357617a' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' d='m3 5.5 5 5 5-5'/%3E%3C/svg%3E");
+  --crm-arrow-inset: 14px;
+  --crm-arrow-space: 38px;
+}
+:root:is([data-theme="dark"], [data-theme="elden"]) {
+  --crm-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23d5d9ee' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' d='m3 5.5 5 5 5-5'/%3E%3C/svg%3E");
+}
+
+/* Keep themed fills. ID-scoped filter rules reset the background and padding
+   shorthands at several breakpoints. Leave listboxes and the hidden proxy alone. */
+@media not (forced-colors: active) {
+  select:not([multiple], #analyticsScopeWrap #accountSelect):is(:not([size]), [size=""], [size="0"], [size="1"]) {
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: var(--crm-select-arrow) !important;
+    background-size: 16px 16px !important;
+    background-position: right var(--crm-arrow-inset) center !important;
+    background-repeat: no-repeat !important;
+    padding-right: var(--crm-arrow-space) !important;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Cabinet menus still use their own buttons, keyboard controls and open state. */
+.app-shell .cabinet-global-head .topbar .cabinet-picker-trigger,
+#anCabinetTrigger, .pult-cabinets > summary {
+  position: relative;
+  padding-right: var(--crm-arrow-space);
+}
+.app-shell .cabinet-global-head .topbar .cabinet-picker-trigger {
+  width: 168px;
+  padding-left: 12px;
+}
+.app-shell .cabinet-global-head .cabinet-picker-trigger::after,
+.an-view .pult-cabinets > summary::after,
+#anCabinetTrigger svg {
+  position: absolute;
+  right: var(--crm-arrow-inset);
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 0;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.app-shell .cabinet-global-head .cabinet-picker-trigger::after,
+.pult-cabinets > summary::after {
+  background-color: currentColor;
+  mask: var(--crm-select-arrow) center / contain no-repeat;
+  forced-color-adjust: none;
+}
+.app-shell .cabinet-global-head .cabinet-picker-trigger[aria-expanded=true]::after,
+.pult-cabinets[open] > summary::after,
+#anCabinetTrigger[aria-expanded=true] svg {
+  transform: translateY(-50%) rotate(180deg);
+}
+@media (max-width: 760px) {
+  .app-shell .cabinet-global-head .topbar .cabinet-picker-trigger {
+    width: 146px;
+    padding-left: 6px;
+    padding-right: 32px;
+    --crm-arrow-inset: 10px;
+  }
+}
+@media (max-width: 360px) {
+  .app-shell .cabinet-global-head .topbar .cabinet-picker-trigger {
+    width: 130px;
+    font-size: 11px;
+    padding-right: 26px;
+    --crm-arrow-inset: 7px;
+  }
+}
+
+/* The menu is in the top layer so a scrollable card cannot clip it. */
+select[aria-controls="crm-select-menu"] {
+  outline: 2px solid var(--action-focus);
+  outline-offset: 1px;
+}
+.crm-select-menu[role="listbox"] {
+  position: fixed;
+  z-index: 10000;
+  inset: auto;
+  box-sizing: border-box;
+  min-width: 0;
+  max-height: 336px;
+  margin: 0;
+  padding: 5px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border: 1px solid var(--ws-border, var(--line,#dedfec));
+  border-radius: 13px;
+  background: var(--ws-surface, var(--surface, #fff));
+  color: var(--ws-text, var(--text,#212137));
+  font: 500 14px/1.35 var(--crm-ui-font);
+  text-align: left;
+  box-shadow: 0 8px 26px rgb(34 22 78 / 14%), 0 2px 6px rgb(34 22 78 / 5%);
+  outline: none;
+  user-select: none;
+  overflow-wrap: anywhere;
+}
+.crm-select-menu [role="option"] {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  min-height: 38px;
+  padding: 8px 10px;
+  gap: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.crm-select-menu [role="option"]::after { content: ""; flex: none; width: 10px; margin-left: auto; }
+.crm-select-menu [aria-selected="true"] {background: var(--action-selected); color: var(--action-ink); font-weight: 700;}
+.crm-select-menu [aria-selected="true"]::after {
+  width: 6px;
+  height: 11px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translate(-2px, -1px) rotate(45deg);
+}
+.crm-select-menu .current:not([aria-selected="true"]),
+.crm-select-menu [role="option"]:hover:not([aria-disabled="true"], [aria-selected="true"]) {
+  background: var(--action-hover);
+  color: var(--action-ink);
+}
+.crm-select-menu [aria-disabled="true"] {opacity: .55; cursor: default;}
+.crm-select-menu .crm-option-group {padding: 9px 10px 4px; font-size: 12px; font-weight: 700;}
+@media (pointer:coarse) {
+  .crm-select-menu [role="option"] {min-height: 44px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .crm-select-menu {animation: crm-choices-in 130ms cubic-bezier(.2,.7,.2,1)}
+  @keyframes crm-choices-in {from {opacity:.18}}
+  .crm-select-menu [role="option"] {transition: background-color 90ms ease-out, color 90ms ease-out}
+  .cabinet-picker-trigger::after, .pult-cabinets > summary::after, #anCabinetTrigger svg {
+    transition: transform 145ms cubic-bezier(.2,.7,.2,1);
+  }
+  /* The listbox is removed synchronously. Return its highlight to the field. */
+  select:not([multiple]) {transition: outline-color 110ms ease-out, border-color 110ms ease-out}
+}

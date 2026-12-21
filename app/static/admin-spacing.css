@@ -1,0 +1,67 @@
+/* Scoped to the three standalone screens. Keep workspace and shared navigation untouched. */
+#authForm label { position:relative; min-width:0 }
+#authForm input { min-width:0; padding-inline-start:40px }
+#authForm label svg, .ops-title svg, #securityDialog #closeSecurity svg {
+  display:block; width:18px; height:18px; flex:none; fill:none;
+  stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;
+}
+#authForm label svg {
+  position:absolute; inset-inline-start:13px; bottom:13px;
+  pointer-events:none; color:#77738d;
+}
+#authForm label:focus-within svg { color:#6d2bdc }
+#authForm button, #resendCode { height:auto; min-height:44px; padding-block:9px }
+body:has(#authForm) .brand svg { flex:none }
+
+#securitySection { margin-bottom:28px }
+#securitySection + .heading { margin-bottom:20px }
+#securitySection + .heading h1, .list-head h2 { margin-bottom:0 }
+#usersList .user .actions { gap:8px }
+#usersList .user .role, .ops-title #freshness { text-wrap:balance }
+#userDialog fieldset { min-width:0 }
+#userDialog .close, #securityDialog #closeSecurity {
+  display:inline-flex; align-items:center; justify-content:center;
+  width:40px; min-height:40px; flex:none; padding:0;
+}
+#securityDialog #closeSecurity { margin:0 0 8px 10px }
+#securityDialog #mfaTitle { display:flex; align-items:center; min-height:40px }
+body[data-manager-id] .back svg { width:18px; height:18px }
+body[data-manager-id] .search svg { pointer-events:none; width:18px; height:18px }
+body[data-manager-id] .search input { min-width:0; padding-inline-start:42px }
+@media (min-width:951px) {
+  body[data-manager-id] .columns, #usersList .user {
+    grid-template-columns:minmax(0,1.3fr) minmax(140px,1fr) 110px 326px;
+  }
+}
+@media (max-width:950px) {
+  #securitySection .heading { flex-direction:column; gap:12px }
+  #securitySection .actions { justify-content:flex-start; margin-top:0 }
+  #securitySection .actions button, #usersList .actions button { min-height:44px }
+}
+@media (max-width:650px) {
+  #securitySection { margin-bottom:22px; padding:16px }
+  #securitySection + .heading { margin-bottom:16px; gap:12px }
+  #usersList .user .actions { justify-content:flex-start }
+  #userDialog .close, #securityDialog #closeSecurity { width:44px; min-height:44px }
+}
+@media (max-width:420px) {
+  #usersList .user .actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #usersList [data-pult-employee] { grid-column:1/-1 }
+  #securitySection .actions { display:grid; grid-template-columns:minmax(0,1fr); justify-content:stretch; width:100% }
+}
+
+.ops-title #refresh { display:inline-flex; gap:8px; align-items:center; justify-content:center; min-height:44px }
+.list-head { margin-bottom:10px }
+#pages:empty { margin-top:0 }
+@media (max-width:600px) {
+  .tabs a { flex:1 1 auto; justify-content:center; min-height:44px; padding-inline:8px }
+  #activity .filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #activity .filters label { min-width:0 }
+  #activity .filters label:last-child { grid-column:1/-1 }
+  #activity .filters select { min-width:0; min-height:44px; padding-inline:8px }
+}
+@media (max-width:480px) {
+  .ops-title { align-items:flex-start }
+  .ops-title #refresh { padding:0; width:44px; flex:none }
+  .ops-title #refresh span { display:none }
+}

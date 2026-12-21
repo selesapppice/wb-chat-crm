@@ -1,0 +1,98 @@
+/* Fill the available workspace only while the analytics navigation is active.
+   Keep the shared page gutters, including at the narrowest widths. */
+body:has(#analyticsNavigation:not([hidden])) #mainContent { width: 100%; }
+.an-view { grid-template-columns: minmax(0, 1fr); }
+.an-view .pult-stars,
+.an-view .ov-controls[data-ov-returns] { max-width: none; width: 100%; }
+.an-view .ov-detail { min-width: 0; }
+@media (min-width: 900px) {
+  .an-view :is(.ov-detail, .ov-chats) { padding: 20px; }
+}
+
+/* Three, five and six metrics. Use the actual panel width so a change
+   in rail width or zoom never leaves a lone card at the start of a row. */
+.an-view .pult-group { container: pult-metrics / inline-size; }
+.an-view .pult-group .ov-cards { grid-template-columns: repeat(var(--metric-cols), minmax(0, 1fr)); --metric-cols: 6; }
+.an-view .pult-group .pult-card {
+  --metric-span: 2;
+  grid-column: span var(--metric-span);
+  min-width: 0;
+  padding: clamp(12px, 1.5cqi, 20px);
+  overflow-wrap: anywhere;
+}
+.an-view .pult-card--currency strong { white-space: normal; }
+@container pult-metrics (width >= 1080px) {
+  .an-view .ov-cards:has(> :nth-child(6)) .pult-card { --metric-span: 1; }
+}
+@container pult-metrics (width >= 900px) {
+  .an-view .pult-group .ov-cards:has(> :nth-child(5):last-child) {
+    --metric-cols: 5;
+  }
+  .an-view .ov-cards:has(> :nth-child(5):last-child) .pult-card { --metric-span: 1; }
+}
+@container pult-metrics (540px <= width < 900px) {
+  .an-view .ov-cards:has(> :nth-child(5):last-child) .pult-card:nth-last-child(-n+2) { --metric-span: 3; }
+}
+@container pult-metrics (width < 540px) {
+  .an-view .pult-group .pult-card { --metric-span: 3; }
+  .an-view .pult-group .pult-card:last-child:nth-child(odd) { --metric-span: 6; }
+}
+@container pult-metrics (width < 350px) {
+  .an-view .pult-group .pult-card { --metric-span: 6; }
+}
+
+/* Keep labels and values aligned, with a separate track for notes. */
+@supports (grid-template-rows: subgrid) {
+  .an-view .pult-group .pult-card,
+  .an-view .metrics > .metric,
+  .an-view [data-finance] .fin-metrics button {
+    container-type: normal;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: subgrid;
+    grid-row: span 2;
+    align-items: start;
+    row-gap: 8px;
+  }
+  .an-view .metrics > .metric,
+  .an-view [data-finance] .fin-metrics:has(small) button { grid-row: span 3; }
+  .an-view [data-finance] .fin-metrics { container-type: inline-size; }
+  .an-view [data-finance] .fin-metrics strong { font-size: clamp(16px, 3cqi, 30px); }
+  @media (max-width: 760px) {
+    .an-view [data-finance] .fin-metrics strong { font-size: clamp(16px, 9cqi, 25px); }
+  }
+  .an-view .pult-group .pult-card strong {
+    font-size: clamp(16px, calc(11cqi * var(--metric-span) / var(--metric-cols)), 28px);
+  }
+  .an-view .pult-group .ov-cards:has(.pult-card--currency) strong {
+    font-size: clamp(14px, calc(9cqi * var(--metric-span) / var(--metric-cols)), 28px);
+  }
+  .an-view .metrics > .metric { padding-inline: clamp(10px, 2cqi, 16px); }
+  .an-view .metrics > .metric strong {
+    font-size: clamp(14px, calc(10cqi / var(--source-cols) - 5px), 26px);
+    margin-block: 0;
+  }
+}
+
+/* Staff breakdowns can have only one, two or three metrics. */
+.an-view .an-kpis > :only-child { grid-column: 1 / -1; }
+@media (min-width: 851px) {
+  .an-view .an-kpis:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .an-view .an-kpis:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 850px) {
+  .an-view .an-kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
+/* The saved source summary has 28 metrics. */
+.an-view .analytics-more:has(> .metrics) { container: source-summary / inline-size; }
+.an-view .metrics { --source-cols: 7; grid-template-columns: repeat(var(--source-cols), minmax(0, 1fr)); }
+@container source-summary (width < 1480px) {
+  .an-view .metrics { --source-cols: 4; }
+}
+@container source-summary (width < 820px) {
+  .an-view .metrics { --source-cols: 2; }
+}
+@container source-summary (width < 410px) {
+  .an-view .metrics { --source-cols: 1; }
+}

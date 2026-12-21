@@ -1,0 +1,265 @@
+/* Same row and label baseline as the reporting period in every analytics tab. */
+#workspaceTools #analyticsScopeWrap.an-cabinets:not([hidden]) {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-width:0;
+  color:var(--ws-text,#535767);
+  font-size:13px;
+  font-weight:650;
+}
+#workspaceTools #analyticsScopeWrap.an-cabinets[hidden] {display:none}
+#anCabinetTrigger {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex:1;
+  gap:8px;
+  min-width:0;
+  height:44px;
+  padding:0 12px;
+  color:var(--ws-text,#2c303c);
+  background:var(--ws-surface,#fff);
+  border:1px solid var(--ws-border,#dfe2e9);
+  border-radius:10px;
+  font:inherit;
+  text-align:left;
+  cursor:pointer;
+}
+#workspaceTools #analyticsScopeWrap #anCabinetValue {
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  font-size:14px;
+}
+#anCabinetTrigger svg {flex:none}
+#anCabinetTrigger[aria-expanded=true] {border-color:var(--ws-accent,#7043c7)}
+#anCabinetTrigger[aria-expanded=true] svg {transform:rotate(180deg)}
+#anCabinetTrigger:disabled {opacity:.65;cursor:default}
+#workspaceTools #analyticsScopeWrap #accountSelect {
+  position:absolute;
+  inline-size:1px;
+  block-size:1px;
+  margin:-1px;
+  padding:0;
+  overflow:hidden;
+  clip-path:inset(50%);
+  pointer-events:none;
+}
+#anCabinetMenu {
+  position:fixed;
+  z-index:40;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto auto auto minmax(64px,1fr) auto auto;
+  width:min(340px,calc(100vw - 20px));
+  gap:9px;
+  overflow:auto;
+  overscroll-behavior:contain;
+  font-weight:500;
+  font-size:14px;
+}
+/* Escape returns focus to the trigger immediately. An exiting list must not obscure it. */
+#anCabinetMenu[hidden] {display:none;transition:none}
+#anCabinetMenu .search {width:100%; min-width:0; height:40px}
+#anCabinetScope {font-size:13px;font-weight:650}
+#anCabinetList {min-height:0;max-height:230px;scrollbar-width:thin}
+#anCabinetList label:not([hidden]) {min-height:36px;padding:4px 6px;border-radius:8px}
+#anCabinetList label:hover {background:var(--action-hover,#f2edff);color:var(--action-ink,#592cc5)}
+#anCabinetList input {margin:0;width:16px;height:16px}
+#anCabinetMenu .cabinet-picker-actions button {
+  min-height:38px;
+  padding:5px 12px;
+  font:inherit;
+  font-weight:600;
+  border:1px solid var(--ws-border,#dfe2e9);
+  border-radius:9px;
+}
+#anCabinetMenu [data-cancel] {background:var(--ws-surface,#fff);color:var(--ws-text,#2c303c)}
+#anCabinetMenu [type=submit] {background:var(--ws-accent,#6333c4);color:#fff}
+#anCabinetMenu :is(input,button):focus-visible, #anCabinetTrigger:focus-visible {
+  outline:2px solid var(--action-focus,#6941da); outline-offset:-2px;
+}
+@media (max-width:760px) {
+  #workspaceTools #analyticsScopeWrap.an-cabinets:not([hidden]) {gap:8px}
+  #anCabinetLabel {flex:0 0 58px}
+  #mainContent #workspaceTools .an-period > label:first-child {width:100%;justify-content:space-between}
+  #mainContent #workspaceTools .an-period > label:first-child select {flex:0 1 calc(100% - 66px)}
+  #anCabinetTrigger {padding-inline:8px}
+}
+@media (max-height:400px) {
+  #anCabinetMenu {gap:6px; padding:9px 12px}
+}
+
+/* The selected “Всё время” already communicates the date range. Keep
+   explicit dates and shifts in view, and leave the update stamp readable. */
+@media (max-width:760px) {
+  #mainContent #workspaceTools .an-period:has([name="period"] option[value="all"]:checked) > small {
+    position:absolute;
+    inline-size:1px;
+    block-size:1px;
+    overflow:hidden;
+    clip-path:inset(50%);
+  }
+  #mainContent .an-view > p.ov-note:first-child {font-size:13px; line-height:1.4}
+}
+
+#refreshReport[hidden] {display:none}
+#refreshReport {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  min-height:44px; margin-inline-start:auto; max-width:100%; padding:8px 13px;
+  border:1px solid var(--ws-border,#dfe2e9); border-radius:10px;
+  background:var(--ws-surface,#fff); color:var(--ws-accent,#6333c4);
+  font:650 14px/1.3 "Segoe UI",sans-serif; white-space:nowrap; cursor:pointer;
+}
+#refreshReport:hover {background:var(--action-hover,#f2edff); color:var(--action-ink,#592cc5)}
+#refreshReport:focus-visible {outline:2px solid var(--action-focus,#6941da); outline-offset:2px}
+#refreshReport svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#refreshReport[aria-busy=true] {opacity:.68;cursor:progress}
+@media (prefers-reduced-motion:no-preference) {
+  #refreshReport[aria-busy=true] svg {animation:turn-report .85s linear infinite}
+}
+@keyframes turn-report {to {transform:rotate(360deg)}}
+.page-head #refreshReport {height:37px;min-height:37px;padding-block:5px}
+@media (max-width:760px) {
+  #workspaceTools:has(> #refreshReport:not([hidden])) {position:relative}
+  #workspaceTools:has(> #refreshReport:not([hidden])) > #analyticsScopeWrap.an-cabinets {width:calc(100% - 52px)}
+  #workspaceTools #refreshReport {position:absolute;inset-block-start:0;inset-inline-end:0;width:44px;padding:0;gap:0;font-size:0}
+  #workspaceTools #refreshReport svg {width:19px;height:19px}
+  .page-head #refreshReport {font-size:13px;padding:7px 9px}
+}
+
+/* Keep dashboard labels directly above their fields. The outer cabinet and
+   date picker toolbar keeps its own horizontal layout. */
+.an-view :is(.an-choice, .ov-picker, .fg-filter-row label, .negative-threshold-row label) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  align-content: end;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 20px;
+}
+.an-view :is(.an-choice, .ov-picker, .fg-filter-row label, .negative-threshold-row label) > :is(select, input.search) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding-block: 0;
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+}
+.an-view .an-title:has(.an-choice) {align-items: end}
+.an-view .an-title > .an-choice {width: min(100%, 300px)}
+.an-view .an-title .an-options,
+.an-view .fg-filter-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
+  align-items: end;
+  gap: 12px;
+  min-width: 0;
+}
+.an-view .an-title .an-options {width: min(100%, 452px)}
+.an-view .negative-threshold-row button {min-height: 44px}
+.an-view .pult-list > .ov-picker {
+  display: inline-grid;
+  vertical-align: bottom;
+  width: min(100%, 208px);
+}
+.an-view .pult-list > .ov-picker + button {
+  min-height: 44px;
+  margin-bottom: 12px;
+  vertical-align: bottom;
+}
+@media (min-width: 851px) {
+  .an-view .an-title:has(.an-choice) > :is(h2,h3) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 850px) {
+  .an-view .an-title > :is(.an-choice,.an-options) {width: 100%}
+  .an-view .ov-controls .ov-picker {width: 100%}
+  .an-view .pult-list > .ov-picker,
+  .an-view .pult-list > .ov-picker + button {width: 100%; margin-inline: 0}
+}
+
+/* Each cabinet keeps its own action. Line up the input baselines across
+   a row and let long cabinet names use the space above them. */
+.an-view .negative-threshold .negative-threshold-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.an-view .negative-threshold-list .negative-threshold-row {
+  min-width: 0;
+  padding: 10px 12px;
+  gap: 7px 10px;
+  border: 0;
+  background: var(--an-strip, var(--ws-surface-alt, #f8f7fd));
+  overflow-wrap: anywhere;
+}
+.an-view .negative-threshold-row small { font-size: 13px; }
+.an-view .negative-threshold-row .negative-threshold-status { width: 100%; margin-top: 0; }
+@media (min-width: 641px) {
+  .an-view .negative-threshold-list form.negative-threshold-row {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    align-content: end;
+  }
+  .an-view .negative-threshold-row :is(small, .negative-threshold-status) { grid-column: 1 / -1; }
+  .an-view .negative-threshold-row small { align-self: start; }
+  @supports (grid-template-rows: subgrid) {
+    .an-view .negative-threshold-list form.negative-threshold-row {
+      grid-row: span 3;
+      grid-template-rows: subgrid;
+    }
+  }
+}
+
+/* The AI tab has its own cabinet list and keeps its date range with these filters. */
+.an-view .pult-period {display:contents}
+.an-view .pult-period .ov-picker > input.select {
+  width:100%; min-width:0; height:44px; margin:0; padding-block:0; font-size:14px;
+}
+.an-view .pult-head .pult-fields {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:start;
+}
+.pult-head .pult-fields .pult-cabinet-control {grid-column:auto}
+.pult-head .pult-fields .pult-actions {grid-column:1/-1; margin-top:0; flex-wrap:wrap}
+.pult-head .pult-fields .pult-actions button {flex:1 0 auto; max-width:100%}
+.pult-head .pult-period label:nth-child(2) {grid-column:1/-1}
+@container pult (width < 400px) {
+  .an-view .pult-head .pult-fields {grid-template-columns:minmax(0,1fr)}
+}
+@container pult (width >= 730px) {
+  .an-view .pult-head .pult-fields {grid-template-columns:minmax(0,1.25fr) minmax(0,1.25fr) repeat(2,minmax(0,1fr))}
+  .pult-head .pult-fields .pult-actions {justify-content:flex-end}
+  .pult-head .pult-fields .pult-actions button {flex:none}
+  .pult-head .pult-period label:nth-child(2) {grid-column:span 2}
+  .pult-head .pult-fields:has(.pult-period label:nth-child(2)) .pult-actions {grid-column:span 2; margin-top:27px}
+}
+@container pult (width >= 1060px) {
+  .an-view .pult-head .pult-fields:not(:has(.pult-period label:nth-child(2))):has(.pult-actions) {
+    grid-template-columns:minmax(0,1.25fr) minmax(0,1.25fr) repeat(2,minmax(0,1fr)) auto;
+  }
+  .pult-head .pult-fields:not(:has(.pult-period label:nth-child(2))) .pult-actions {grid-column:auto; margin-top:27px}
+}
+@container pult (width >= 1260px) {
+  .an-view .pult-head .pult-fields:has(.pult-period label:nth-child(2)) {
+    grid-template-columns:minmax(0,1.25fr) minmax(0,1.25fr) minmax(235px,1.3fr) repeat(2,minmax(0,1fr)) auto;
+  }
+  .pult-head .pult-period label:nth-child(2), .pult-head .pult-fields:has(.pult-period label:nth-child(2)) .pult-actions {grid-column:auto}
+}

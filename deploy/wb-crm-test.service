@@ -1,0 +1,27 @@
+[Unit]
+Description=WB CRM isolated HTTPS test instance
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=wb-crm-test
+Group=wb-crm-test
+WorkingDirectory=/opt/wb-crm-test
+EnvironmentFile=/etc/wb-crm-test/test.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/wb-crm-test/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8814 --proxy-headers --forwarded-allow-ips=127.0.0.1 --no-access-log
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/wb-crm-test
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

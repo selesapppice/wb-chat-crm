@@ -1,0 +1,40 @@
+#workspacePersonalSettings {
+  --surface:var(--ws-surface,#fff);
+  --text:var(--ws-text,#1d2032);
+  --muted:var(--ws-muted,#667085);
+  --line:var(--ws-border,#e3e5ef);
+  --line-strong:var(--ws-border,#d7daea);
+  --primary:var(--ws-accent,#6632d6);
+  --soft:var(--ws-surface-alt,#f7f7fc);
+  --violet-soft:color-mix(in srgb,var(--primary) 10%,var(--surface));
+  --red:#c54948;
+  inline-size:min(570px,calc(100vw - 24px));
+  max-inline-size:100%;
+  max-block-size:calc(100dvh - 24px);
+  padding:0;
+  border:1px solid var(--line);
+  border-radius:18px;
+  overflow:hidden;
+  color:var(--text);
+  background:var(--surface);
+  box-shadow:0 16px 70px #17133428;
+}
+#workspacePersonalSettings[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+#workspacePersonalSettings::backdrop { background:#17132f6e; backdrop-filter:blur(3px); }
+#workspacePersonalSettings :is(header,footer) { display:flex; align-items:center; padding:12px 18px; gap:12px; }
+#workspacePersonalSettings header { justify-content:space-between; border-bottom:1px solid var(--line); }
+#workspacePersonalSettings h2 { font-size:19px; margin:0; }
+#workspacePersonalSettings footer { justify-content:flex-end; border-top:1px solid var(--line); }
+#workspacePersonalSettings [data-personal-close] {
+  display:inline-grid; place-items:center; padding:8px 14px; min-height:40px;
+  background:var(--soft); color:var(--text); border-radius:10px;
+  border:1px solid var(--line); font:inherit; font-weight:600; cursor:pointer;
+}
+#workspacePersonalSettings header button { padding:8px; min-width:40px; }
+#workspacePersonalSettings [data-personal-close]:is(:focus-visible,:hover) { color:var(--primary); background:var(--violet-soft); }
+#workspacePersonalSettings .workspace-personal-body { padding:18px; overflow:auto; overscroll-behavior:contain; }
+#workspacePersonalSettings .workspace-personal-body > h3 { display:none; }
+#workspacePersonalSettings .workspace-personal-body > p { margin:0 0 14px; font-size:14px; color:var(--muted); line-height:1.45; }
+html[data-read-only="yes"] #workspacePersonalSettings .cp-actions { display:none; }
+html:is([data-theme="dark"],[data-theme="elden"]) #workspacePersonalSettings #saveCabinetPreferences { color:var(--surface); }
+html:has(#workspacePersonalSettings[open]) { overflow:hidden; scrollbar-gutter:stable; }

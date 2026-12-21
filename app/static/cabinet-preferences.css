@@ -1,0 +1,75 @@
+#cabinetPreferences {
+  color:var(--text); font-size:15px; line-height:1.4;
+}
+#cabinetPreferences [hidden], #cabinetPreferenceStatus:empty { display:none!important }
+.cabinet-health { margin-block: 14px }
+.cabinet-health summary { cursor:pointer; color:var(--primary); font-weight:600; padding-block:8px }
+.cabinet-health .account-visible-toggle { display:none }
+.cabinet-health .account-card { grid-template-columns:minmax(0,1fr) auto }
+#cabinetPreferenceFields { padding:0; margin:0; border:0; min-width:0 }
+#cabinetPreferenceFields legend {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+}
+#cabinetPreferences .cp-modes {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:10px;
+}
+#cabinetPreferences label {
+  display:flex; align-items:center; gap:12px; padding:12px 14px; cursor:pointer; overflow-wrap:anywhere;
+}
+#cabinetPreferences .cp-modes label {
+  border:1px solid var(--line-strong); border-radius:12px; font-weight:650;
+}
+#cabinetPreferences .cp-modes label:has(:checked) {
+  background:var(--violet-soft); border-color:var(--primary); color:var(--primary);
+}
+#cabinetPreferences small { display:block; margin-top:3px; color:var(--muted); font-size:13px; font-weight:400 }
+#cabinetPreferences input:is([type=radio],[type=checkbox]) {
+  flex:none; accent-color:var(--primary); width:18px; height:18px; margin:0; cursor:pointer;
+}
+#cabinetPreferences :is(input,button):focus-visible { outline:2px solid var(--primary); outline-offset:2px }
+#personalCabinetChoice { margin-top:16px }
+#cabinetPreferences .cp-search { position:relative; display:flex; align-items:center; margin-bottom:10px }
+#cabinetPreferences .cp-search svg {
+  position:absolute; left:13px; width:18px; height:18px; color:var(--muted); pointer-events:none;
+}
+#accountSearch {
+  width:100%; min-width:0; height:42px; border:1px solid var(--line-strong); border-radius:10px;
+  padding:0 12px 0 40px; background:var(--surface); color:var(--text); font:inherit;
+}
+#personalSelectionScope { margin:0 0 6px; color:var(--muted); font-size:13px }
+#cabinetPreferences .cabinet-bulk { max-width:300px; margin-bottom:10px }
+#accountOptions {
+  max-height:clamp(130px,32vh,280px); overflow-y:auto; border:1px solid var(--line);
+  border-radius:12px; scrollbar-width:thin; background:var(--surface);
+}
+#accountOptions label { min-height:48px }
+#accountOptions label:not(:last-child) { border-bottom:1px solid var(--line) }
+#accountOptions label:hover { background:var(--soft) }
+#selectedCount,#accountSearchEmpty,#cabinetPreferenceStatus {
+  margin:10px 0 0; color:var(--muted); font-size:14px;
+}
+#cabinetPreferences .cp-error { color:var(--red) }
+#cabinetPreferences .cp-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-top:18px }
+#cabinetPreferences button {
+  padding:0 16px; min-height:42px; background:var(--soft); border:1px solid var(--line-strong);
+  border-radius:10px; color:var(--text); font-size:14px; font-weight:600; cursor:pointer;
+}
+#cabinetPreferences #saveCabinetPreferences { background:var(--primary); color:#fff; border-color:var(--primary) }
+#cabinetPreferences button:hover:not(:disabled) { filter:brightness(.95) }
+#cabinetPreferences button:disabled { opacity:.5; cursor:default }
+#retryCabinetPreferences { margin-top:12px }
+#cabinetReadiness form[hidden] {display:none}
+#cabinetReadiness [data-registry-account] {width:100%;min-width:0;max-width:100%;padding:7px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--text);font:inherit}
+#cabinetReadiness .api-source-list dd {min-width:0;overflow-wrap:anywhere}
+#cabinetReadiness [data-registry-status]:empty {display:none}
+#cabinetPreparation {display:grid;gap:8px;margin:12px 0 16px}
+#cabinetPreparation select {width:100%;min-width:0;max-width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
+#cabinetPreparation button {justify-self:start}
+#cabinetPreparation small {color:var(--muted)}
+#cabinetPreparation [role=status] {overflow-wrap:anywhere}
+#cabinetPreparation [role=status]:empty {display:none}
+#cabinetRegistration form[hidden] {display:none}
+
+#onboardingRoster ul {list-style:none;padding:0;margin:6px 0}
+#onboardingRoster li {display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}
+#onboardingRoster li strong {font-weight:500;font-size:13px;color:var(--primary)}

@@ -1,0 +1,130 @@
+/* Native modal for one customer's return or review photos. */
+html:has(.customer-photo-viewer[open]) { overflow: hidden; scrollbar-gutter: auto; }
+.return-media a.return-photo, .review-attachment a[data-customer-photo] { cursor: zoom-in; }
+.return-media a.return-photo:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 8px; }
+
+dialog.customer-photo-viewer {
+  box-sizing: border-box;
+  width: min(1050px, calc(100vw - 48px));
+  height: min(850px, calc(100vh - 64px));
+  height: min(850px, calc(100dvh - 64px));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 18px;
+  background: var(--ws-surface, white);
+  color: var(--ws-text, #242132);
+  box-shadow: 0 24px 80px #150f3040;
+  font: inherit;
+}
+dialog.customer-photo-viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.customer-photo-viewer::backdrop { background: rgb(17 13 32 / 72%); }
+.customer-photo-viewer :is(.cpv-notice, button, .cpv-bar a)[hidden] { display: none; }
+.customer-photo-viewer .cpv-head, .customer-photo-viewer .cpv-bar, .customer-photo-viewer .cpv-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.customer-photo-viewer .cpv-head, .customer-photo-viewer .cpv-bar { padding: 10px 16px 10px 22px; }
+.customer-photo-viewer .cpv-head strong { font-size: 18px; font-weight: 650; }
+.customer-photo-viewer .cpv-count {
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: var(--ws-surface-alt, #f1edff);
+  color: var(--ws-accent, #643ac0);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.customer-photo-viewer button, .customer-photo-viewer .cpv-bar a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.customer-photo-viewer button { min-width: 42px; }
+.customer-photo-viewer button:disabled { opacity: .48; cursor: default; }
+.customer-photo-viewer button:not(:disabled):hover { background: rgb(128 89 219 / 14%); }
+.customer-photo-viewer :is(button, a):focus-visible {
+  outline: 2px solid var(--ws-accent, #6635be);
+  outline-offset: 1px;
+}
+.customer-photo-viewer svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+.customer-photo-viewer .cpv-close, .customer-photo-viewer .cpv-tools { margin-inline-start: auto; }
+.customer-photo-viewer .cpv-tools { gap: 2px; }
+.customer-photo-viewer .cpv-reset { min-width: 56px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.customer-photo-viewer .cpv-reset:disabled { opacity: 1; }
+.customer-photo-viewer .cpv-bar a { gap: 5px; font-size: 15px; font-weight: 600; color: var(--ws-accent, #643ac0); text-decoration: none; }
+.customer-photo-viewer .cpv-bar a:hover { text-decoration: underline; }
+.customer-photo-viewer .cpv-bar svg { width: 18px; height: 18px; }
+.customer-photo-viewer .cpv-stage { position: relative; background: #17151e; color: white; }
+.customer-photo-viewer .cpv-canvas {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #878198 #292634;
+  scrollbar-width: thin;
+}
+.customer-photo-viewer .cpv-canvas:focus-visible { outline: 2px solid #cdb9ff; outline-offset: -3px; }
+.customer-photo-viewer .cpv-canvas img { flex: none; margin: auto; max-width: none; max-height: none; cursor: zoom-in; }
+.customer-photo-viewer .cpv-zoomed img { cursor: zoom-out; }
+.customer-photo-viewer .cpv-stage button {
+  background: rgb(26 22 42 / 72%);
+  border: 1px solid rgb(255 255 255 / 28%);
+  color: white;
+}
+.customer-photo-viewer .cpv-stage button:not(:disabled):hover { background: #6740bb; }
+.customer-photo-viewer .cpv-stage button:focus-visible { outline-color: white; }
+.customer-photo-viewer :is(.cpv-prev, .cpv-next) {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  width: 46px;
+  height: 46px;
+}
+.customer-photo-viewer .cpv-prev { left: 14px; }
+.customer-photo-viewer .cpv-next { right: 14px; }
+.customer-photo-viewer .cpv-notice {
+  position: absolute;
+  inset: 0 64px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.customer-photo-viewer .cpv-retry { padding-inline: 16px; }
+@media (max-width: 600px), (max-height: 480px) {
+  dialog.customer-photo-viewer { width: 100%; height: 100%; height: 100dvh; border-radius: 0; }
+  .customer-photo-viewer .cpv-head, .customer-photo-viewer .cpv-bar { padding: 6px 8px 6px 12px; gap: 6px; }
+  .customer-photo-viewer .cpv-head { padding-top: max(6px, env(safe-area-inset-top)); }
+  .customer-photo-viewer .cpv-bar { padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .customer-photo-viewer .cpv-head strong { font-size: 16px; }
+  .customer-photo-viewer .cpv-count { padding: 3px 8px; font-size: 13px; }
+  .customer-photo-viewer .cpv-bar a { font-size: 13px; }
+  .customer-photo-viewer .cpv-prev { left: 6px; }
+  .customer-photo-viewer .cpv-next { right: 6px; }
+  .customer-photo-viewer :is(.cpv-prev, .cpv-next) { width: 42px; height: 42px; }
+}

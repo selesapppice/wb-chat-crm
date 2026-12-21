@@ -1,0 +1,14 @@
+<div id="cabinetPreparation">
+  <template data-catalog-snapshot>
+    <select>
+      {% for code, name in cabinet_directory %}<option value="{{ code }}">{{ name }}</option>{% endfor %}
+    </select>
+  </template>
+  <label>Выбрать из справочника пульта<select data-catalog-select aria-describedby="cabinetCatalogSource">
+    <option value="">Ввести название вручную</option>
+  </select></label>
+  <small id="cabinetCatalogSource">Локальный снимок от 16.12.2026</small>
+  <div data-catalog-state role="status"></div>
+  <button type="button" class="secondary" data-catalog-refresh>Обновить справочник из пульта</button>
+  <span data-catalog-message role="status"></span>
+</div>

@@ -1,0 +1,7 @@
+html[data-theme="dark"]{color-scheme:dark;--ws-surface:#211d29;--ws-surface-alt:#2b2535;--ws-text:#f2eef8;--ws-muted:#b1a9be;--ws-border:#494153;background:#17141f;color:var(--ws-text)}
+html[data-theme="elden"]{color-scheme:dark;--ws-surface:#201e18;--ws-surface-alt:#29261d;--ws-text:#f1e8d1;--ws-muted:#b9aa88;--ws-border:#514936;background:#12110e;color:var(--ws-text)}
+html[data-theme="dota"]{--ws-surface:#fff8f8;--ws-surface-alt:#f0e2e2;--ws-text:#342326;--ws-muted:#806b6e;--ws-border:#d8bfc3;background:#f7f1f1;color:var(--ws-text)}
+html[data-theme="dark"] .account-tab,html[data-theme="elden"] .account-tab{color:var(--ws-text)}
+html[data-theme="dark"] .account-tab.active,html[data-theme="elden"] .account-tab.active{background:var(--ws-surface-alt);color:var(--ws-text)}
+
+html[data-theme="dark"]{--ws-accent:#c4abff}html[data-theme="elden"]{--ws-accent:#e2cb8e}html[data-theme="dota"]{--ws-accent:#a43d54}

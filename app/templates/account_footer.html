@@ -1,0 +1,5 @@
+<link rel="stylesheet" href="/static/account-footer.css?v={{ static_revision }}">
+<div class="crm-account">
+  <div><strong>{{ request.state.auth_user.display_name }}</strong><small>{{ 'Владелец CRM' if request.state.auth_user.is_owner else 'Сотрудник' }}</small></div>
+  <button type="button" id="crmLogout" title="Выйти из CRM" aria-label="Выйти из CRM"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/></svg></button>
+</div>

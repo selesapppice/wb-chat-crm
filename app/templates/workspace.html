@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru" data-analytics-sources="{{ 'yes' if owner else 'no' }}" data-report-history="{{ 'yes' if owner else 'no' }}" data-reports-all="{{ 'yes' if allowed is none or 'reports.all' in allowed else 'no' }}" data-can-export="{{ 'yes' if not request.state.auth_user or 'exports' in request.state.auth_user.permissions else 'no' }}" data-cabinet-defaults="{{ request.state.auth_user.visible_accounts_json or '' if request.state.auth_user else '' }}" data-crm-user-scope="{{ local_state_scope }}" data-restore-epoch="{{ restore_epoch or '' }}" data-owner-themes="{{ 'yes' if owner else 'no' }}" data-read-only="{{ 'yes' if request.state.auth_user and 'read_only' in request.state.auth_user.permissions else 'no' }}">
+<head>
+  <meta charset="utf-8">
+  {% if request.state.auth_user %}<script src="/static/account-session.js?v={{ static_revision }}" data-uid="{{ request.state.auth_user.id }}"></script>{% endif %}
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-store">
+  <title>Рабочие разделы · CRM поддержки</title>
+  <style>html[data-read-only="yes"] #reportHistoryExcel, html[data-read-only="yes"] #reportSummaryExcel { display: none !important; }</style>
+  <script defer src="/static/range-picker.js?v={{ static_revision }}-r1216-15"></script>
+  <link rel="stylesheet" href="/static/navigation-counts.css?v={{ static_revision }}">
+  <script defer src="/static/navigation-counts.js?v={{ static_revision }}-r1216-15"></script>
+  <link rel="stylesheet" href="/static/workspace.css?v={{ static_revision }}-r1216-13">
+  <link rel="stylesheet" href="/static/cabinet-picker.css?v={{ static_revision }}-r1216-28">
+  <link rel="stylesheet" href="/static/cabinet-tab-alignment.css?v={{ static_revision }}">
+  <script defer src="/static/cabinet-picker.js?v={{ static_revision }}-r1216-28"></script>
+  <script defer src="/static/analytics-cabinets.js?v={{ static_revision }}-r1216-14"></script>
+  <link rel="stylesheet" href="/static/negative-controls.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/report-workspace.css?v={{ static_revision }}-r1216-13">
+  <link rel="stylesheet" href="/static/review-workspace.css?v={{ static_revision }}-r1216-23">
+  <link rel="stylesheet" href="/static/question-workspace.css?v={{ static_revision }}-r1216-22">
+  <link rel="stylesheet" href="/static/return-workspace.css?v={{ static_revision }}-r1216-22">
+  <link rel="stylesheet" href="/static/return-deadlines.css?v={{ static_revision }}-r1216-22">
+  <link rel="stylesheet" href="/static/return-decision.css?v={{ static_revision }}">
+  <script defer src="/static/feedback-products.js?v={{ static_revision }}-r1216-18"></script>
+  <script defer src="/static/negative-controls.js?v={{ static_revision }}-r1216-14"></script>
+  <script defer src="/static/report-workspace.js?v={{ static_revision }}-r1216-22"></script>
+  <script defer src="/static/customer-media.js?v={{ static_revision }}-manual-1216-2"></script>
+  <script defer src="/static/review-workspace.js?v={{ static_revision }}-filters-30"></script>
+  <script defer src="/static/question-workspace.js?v={{ static_revision }}-filters-30"></script>
+  <script defer src="/static/return-decision.js?v=20261205-ret04-recovery"></script>
+  <script defer src="/static/return-deadlines.js?v={{ static_revision }}-manual-1216-2"></script>
+  <script defer src="/static/return-workspace.js?v={{ static_revision }}-r1216-22"></script>
+  <link rel="stylesheet" href="/static/question-replies.css?v={{ static_revision }}-manual-1216-2">
+  <script defer src="/static/question-templates.js?v=20261205-ret04"></script>
+  <link rel="stylesheet" href="/static/analytics-workspace.css?v={{ static_revision }}-r1216-22">
+  <link rel="stylesheet" href="/static/analytics-overview.css?v={{ static_revision }}-r1216-29">
+  <script defer src="/static/analytics-overview.js?v={{ static_revision }}-r1216-22"></script>
+  <script defer src="/static/analytics-workspace.js?v={{ static_revision }}-r1216-22"></script>
+  <script defer src="/static/analytics-legacy.js?v={{ static_revision }}-r1216-14"></script>
+  <link rel="stylesheet" href="/static/analytics-finance.css?v={{ static_revision }}-r1216-14">
+  <script defer src="/static/analytics-finance.js?v={{ static_revision }}-r1216-14"></script>
+  <script defer src="/static/analytics-dimensions.js?v={{ static_revision }}-r1216-22"></script>
+  <script defer src="/static/analytics-pult.js?v={{ static_revision }}-r1216-29"></script>
+  <script defer src="/static/pult-drafts.js?v={{ static_revision }}-review-progress-30"></script>
+  <link rel="stylesheet" href="/static/ai-controls.css?v={{ static_revision }}-draft-reference-31">
+  <script defer src="/static/ai-controls.js?v={{ static_revision }}-sol-v2-1"></script>
+  <script defer src="/static/workspace.js?v={{ static_revision }}-filters-30"></script>
+<link rel="stylesheet" href="/static/workspace-theme.css?v={{ static_revision }}">
+<script defer src="/static/workspace-theme.js?v={{ static_revision }}"></script>
+<link rel="stylesheet" href="/static/global-header-alignment.css?v={{ static_revision }}-head2-20261215">
+  <link rel="stylesheet" href="/static/site-alignment.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/support-themes.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/workspace-spacing.css?v={{ static_revision }}-filters-30">
+  <link rel="stylesheet" href="/static/workspace-glyphs.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/record-titles.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/workspace-titles.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/section-header.css?v={{ static_revision }}-r1216-22">
+  <link rel="stylesheet" href="/static/action-states.css?v={{ static_revision }}-r1216-22">
+  <script defer src="/static/rating-marks.js?v={{ static_revision }}-r1216-21"></script>
+  <link rel="stylesheet" href="/static/navigation-motion.css?v={{ static_revision }}-r1216-22">
+  <link rel="stylesheet" href="/static/customer-photo-viewer.css?v={{ static_revision }}-manual-1216-2">
+  <link rel="stylesheet" href="/static/review-disclosures.css?v={{ static_revision }}-r1216-17">
+  <link rel="stylesheet" href="/static/analytics-cabinets.css?v={{ static_revision }}-r1216-22">
+  <link rel="stylesheet" href="/static/rail15.css?v={{ static_revision }}-r1216-16">
+  <link rel="stylesheet" href="/static/analytics-spacing.css?v={{ static_revision }}-r1216-22">
+  <link rel="stylesheet" href="/static/range-picker.css?v={{ static_revision }}-r1216-22">
+  <link rel="stylesheet" href="/static/select-arrows.css?v={{ static_revision }}-r1216-17">
+  <script defer src="/static/select-menu.js?v={{ static_revision }}-r1216-17"></script>
+</head>
+<body>
+  <div class="app-shell">
+    {% include "navigation_icons.html" %}
+    <aside class="rail" aria-label="Разделы CRM">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span><strong>CRM поддержки</strong></div>
+      <div class="rail-label">РАБОЧЕЕ МЕСТО</div>
+      <nav class="rail-nav" aria-label="Навигация">
+        {% if allowed is none or 'chats' in allowed %}<a href="/" class="rail-link" data-nav-label="Чаты покупателей" title="Чаты покупателей" aria-label="Чаты покупателей"><svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#nav-chats"></use></svg><span>Чаты</span><em data-saved-unread="chats" aria-hidden="true" hidden></em></a>{% endif %}
+        {% if allowed is none or 'questions' in allowed %}<button type="button" data-section="questions" data-nav-label="Вопросы" title="Вопросы" aria-label="Вопросы"><svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#nav-questions"></use></svg><span>Вопросы</span><em data-saved-unread="questions" aria-hidden="true" hidden></em></button>{% endif %}
+        {% if allowed is none or 'reviews' in allowed %}<button type="button" data-section="reviews" data-nav-label="Ответы и отзывы" title="Ответы и отзывы" aria-label="Ответы и отзывы"><svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#nav-reviews"></use></svg><span>Отзывы</span><em data-saved-unread="reviews" aria-hidden="true" hidden></em></button>{% endif %}
+        {% if allowed is none or 'returns' in allowed %}<button type="button" data-section="returns" title="Возвраты" aria-label="Возвраты"><svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#nav-returns"></use></svg><span>Возвраты</span></button>{% endif %}
+        {% if allowed is none or 'orders' in allowed %}<button type="button" data-section="orders" title="Заказы" aria-label="Заказы"><svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#nav-orders"></use></svg><span>Заказы</span></button>{% endif %}
+        {% if allowed is none or 'reports' in allowed %}<button type="button" data-section="reports" title="Отчёты" aria-label="Отчёты"><svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#nav-reports"></use></svg><span>Отчёты</span></button>{% endif %}
+        {% if allowed is none or 'analytics' in allowed %}<button type="button" data-section="analytics" title="Аналитика" aria-label="Аналитика"><svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#nav-analytics"></use></svg><span>Аналитика</span></button>{% endif %}
+        {% if operations_access or team_link %}{% include "operations_link.html" %}{% endif %}
+        {% if request.state.auth_user and (allowed is none or 'chats' in allowed) %}<a href="/?settings=accounts" class="rail-link personal-cabinet-link" title="Мои вкладки ИП" aria-label="Мои вкладки ИП"><svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#nav-settings"></use></svg><span>Мои вкладки ИП</span></a>{% elif request.state.auth_user and ('orders' in allowed or 'questions' in allowed or 'reviews' in allowed or 'returns' in allowed) %}{% include 'workspace_personal_settings.html' %}{% endif %}
+      </nav>
+      {% if request.state.auth_user %}{% include "account_footer.html" %}{% else %}<div class="rail-foot">Данные берутся из локальной базы CRM.<br>Обновление идёт в фоне, если источник настроен.</div>{% endif %}
+    </aside>
+    <div class="workspace">
+      <div class="cabinet-global-head" data-fit-cabinet-panels>
+      <header class="topbar">
+        <div class="cabinet-head-left">{% include "cabinet_picker.html" %}
+          <div class="breadcrumb"><span>Операционка</span><span class="slash">/</span><strong id="topTitle">Загрузка…</strong></div>
+        </div>
+        {% if owner %}
+        <div class="top-actions topbar-actions">
+          <span class="version-pill" title="Версия программы">v{{ app_version }}</span>
+          <span class="mode-pill" id="modeBadge" role="status">Загрузка…</span>
+          <button type="button" class="refresh-button" id="refreshWorkspace" title="Обновить"><svg class="refresh-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg><span>Обновить</span></button>
+        </div>
+        {% endif %}
+      </header>
+      <nav class="cabinet-tabs-bar" aria-label="Открытые кабинеты">
+        <div class="cabinet-tabs" id="cabinetTabs" role="tablist" aria-label="Кабинеты"></div>
+      </nav>
+      <div id="analyticsNavigation" hidden></div>
+      </div>
+      <main class="main" id="mainContent">
+        <div class="page-head"><div><h1 id="pageTitle">Загрузка…</h1></div>
+          <details id="quickAI" class="quick-ai" hidden>
+            <summary>Настройки AI</summary>
+            <section aria-label="Быстрые настройки AI" class="quick-ai-panel">
+              <h2 id="quickAITitle">Автоматизация</h2>
+              <p id="quickAIStatus" role="status"></p>
+              <div id="quickAIFields"></div>
+              <a id="quickAIFull" {% if allowed is not none and 'chats' not in allowed %}hidden{% endif %} href="/?settings=ai">Все настройки AI</a>
+            </section>
+          </details>
+          <div class="pending-integration" id="workspaceConsultant" hidden><button type="button" disabled aria-describedby="workspaceConsultantHint">Консультант</button><small id="workspaceConsultantHint" hidden>Черновик можно подготовить в карточке обращения</small></div>
+        </div>
+        <div id="workspaceTools">
+          <label class="account-picker" id="analyticsScopeWrap" hidden><span>Кабинет</span><select id="accountSelect" aria-label="Показатели по кабинету"><option value="all">Все кабинеты</option></select></label>
+          <div class="toolbar" id="toolbar"></div>
+          <button type="button" id="refreshReport" aria-label="Обновить отчёт" title="Обновить отчёт" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>
+            Обновить отчёт
+          </button>
+        </div>
+        <div class="source-note" id="sourceNote" role="status" aria-live="polite"></div>
+        <div class="content" id="content"></div>
+      </main>
+    </div>
+  </div>
+  {% include "cabinet_templates.html" %}
+  {% if request.state.auth_user and (allowed is none or 'chats' in allowed) %}
+  <link rel="stylesheet" href="/static/workspace-settings.css?v={{ static_revision }}-1">
+  <dialog id="workspaceSettings" aria-label="Настройки">
+    <div class="settings-loading"><span role="status"></span><button type="button">Закрыть</button></div>
+    <div data-settings-host></div>
+  </dialog>
+  <script defer src="/static/workspace-settings.js?v={{ static_revision }}-1"></script>
+  {% endif %}
+</body>
+</html>

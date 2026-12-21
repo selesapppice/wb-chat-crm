@@ -1,0 +1,81 @@
+#settingsModal,
+#settingsModal .settings-modal,
+#settingsModal .settings-nav {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#settingsModal .settings-layout {
+  min-inline-size: 0;
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+
+#settingsModal .settings-content {
+  min-inline-size: 0;
+}
+
+#settingsModal .settings-nav button {
+  min-inline-size: 0;
+  min-block-size: 44px;
+  height: auto;
+  padding-block: 4px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+#settingsModal .settings-nav button:hover:not(.active) {
+  background: var(--surface);
+  color: var(--text);
+}
+
+#settingsModal .settings-nav button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+@media (max-width: 760px) {
+  #settingsModal {
+    padding-inline: clamp(6px, 2vw, 14px);
+  }
+
+  #settingsModal .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  #settingsModal .settings-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-block-size: 42dvh;
+    padding: 6px;
+    gap: 2px 6px;
+  }
+
+  #settingsModal .settings-nav button {
+    justify-content: flex-start;
+    padding-inline: 5px;
+    gap: 6px;
+  }
+}
+
+/* A grid item's default min-content width must not push template actions offscreen. */
+#settingsModal .template-settings-list { grid-template-columns: minmax(0, 1fr); }
+#settingsModal .template-setting { min-inline-size: 0; }
+#settingsModal .template-setting b { overflow-wrap: anywhere; }
+#settingsModal .template-setting button { flex: 0 0 30px; }
+#settingsModal :is(.settings-content, .settings-nav) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong, #c8c4d7) transparent;
+  overscroll-behavior: contain;
+}
+#settingsModal .settings-content { scrollbar-gutter: stable; }
+
+/* Keep both the selected pane and the section list reachable in a short window. */
+@media (max-height: 520px) {
+  #settingsModal { padding-block: 6px; }
+  #settingsModal .settings-modal { height: calc(100dvh - 12px); max-height: calc(100dvh - 12px); }
+  #settingsModal .settings-modal > :is(header, footer) { padding-block: 6px; }
+  #settingsModal .settings-modal > header p { display: none; }
+  #settingsModal .settings-nav { overflow-y: auto; min-block-size: 0; }
+}
+@media (max-height: 520px) and (max-width: 760px) {
+  #settingsModal .settings-nav { max-block-size: min(105px, 29dvh); }
+}

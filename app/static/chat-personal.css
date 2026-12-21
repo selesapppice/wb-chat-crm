@@ -1,0 +1,49 @@
+
+#dialogPanel .filters:has(#readAllChats) {
+  grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr);
+  height:auto;
+}
+#dialogPanel .filters #readAllChats {
+  grid-column:1/-1; width:100%; min-height:32px; height:auto; padding:6px 10px;
+  justify-content:center; gap:7px; color:var(--primary); background:var(--violet-soft);
+  border:1px solid transparent; font-size:13px; font-weight:600; border-radius:9px;
+}
+#dialogPanel .filters #readAllChats:hover {border-color:var(--primary-2)}
+#dialogPanel .filters #readAllChats:disabled {opacity:.62;cursor:wait}
+#readAllChats svg {width:17px;height:17px;flex:none}
+#conversationContent .composer-box {
+  min-width:0; padding:0; border-radius:14px; border:1px solid var(--line-strong);
+  background:var(--surface); transition:border-color .15s,box-shadow .15s;
+}
+#conversationContent .composer-box:focus-within {
+  border-color:var(--primary-2);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 10%,transparent);
+}
+#conversationContent #messageInput {
+  display:block; box-sizing:border-box; width:100%; min-width:0;
+  padding:12px 14px; margin:0; height:46px; min-height:46px; max-height:min(148px,23dvh);
+  field-sizing:content; resize:none; overflow-y:auto; font:inherit; font-size:15px;
+  line-height:22px; color:var(--text); background:transparent; border:none;
+  border-radius:14px; outline:none; box-shadow:none;
+}
+@supports (field-sizing:content) {#conversationContent #messageInput {height:auto}}
+#conversationContent #messageInput::placeholder {color:var(--muted);opacity:.85}
+#conversationContent .composer-box > div {
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:0;
+  padding:5px 7px 5px 14px; border-top:1px solid var(--line);
+  background:var(--soft); border-radius:0 0 14px 14px;
+}
+#conversationContent #draftState {
+  flex:1 1 100px; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+  color:var(--muted); font-size:12px; line-height:18px;
+}
+#conversationContent #sendButton {
+  flex:none; margin-left:auto; display:inline-flex; align-items:center; justify-content:center;
+  gap:8px; border-radius:10px; height:34px; padding:0 14px; font-size:13px;
+}
+@media(max-width:640px) {
+  #conversationContent #messageInput {font-size:16px;padding:10px 12px;min-height:42px}
+  #conversationContent #sendButton {height:38px;padding:0 12px}
+  #conversationContent #sendButton kbd {display:none}
+  #conversationContent .composer-box > div {padding-left:12px}
+}

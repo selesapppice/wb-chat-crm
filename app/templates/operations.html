@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Технический пульт · CRM</title>
+  <script src="/static/account-session.js?v={{ static_revision }}" data-uid="{{ request.state.auth_user.id }}"></script>
+  <link rel="stylesheet" href="/static/operations.css?v={{ static_revision }}-tabs-1216-2">
+  {% include "security_assets.html" %}
+  <script defer src="/static/operations.js?v={{ static_revision }}"></script>
+  <link rel="stylesheet" href="/static/admin-spacing.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/admin-titles.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/action-states.css?v={{ static_revision }}-r1216-22">
+  <link rel="stylesheet" href="/static/select-arrows.css?v={{ static_revision }}-r1216-17">
+  <script defer src="/static/select-menu.js?v={{ static_revision }}-r1216-17"></script>
+</head><body>
+  <header class="ops-top">
+    <span class="ops-brand"><i aria-hidden="true"></i>CRM поддержки</span>
+    <nav aria-label="Учётная запись">
+      {% if crm_link %}<a href="/">В CRM</a>{% endif %}{% if owner %}<a href="/users">Сотрудники</a>{% endif %}
+      <button id="openSecurity" type="button">Безопасность</button>
+      <button id="logout" type="button">Выйти</button>
+    </nav>
+  </header>
+  <main>
+    <div class="ops-title"><div><h1>Технический пульт</h1><p id="freshness" role="status">Загрузка состояния…</p></div>
+      <button type="button" id="refresh" aria-label="Обновить" title="Обновить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v5h-5m5 0a8 8 0 1 0-1.5 7"/></svg><span>Обновить</span></button>
+    </div>
+    <nav class="tabs" aria-label="Разделы пульта"><a href="#status">Состояние</a><a href="#activity">Журнал действий</a></nav>
+    <p id="error" role="alert" hidden></p>
+    <section id="status">
+      <h2 class="admin-visually-hidden">Состояние сервисов</h2>
+      <div id="components" class="components"></div>
+      <section class="panel"><h2>Уведомления</h2><div id="notifications"></div></section>
+      <section class="panel"><h2>Источники по кабинетам</h2><div id="cabinets"></div></section>
+      <section class="panel"><h2>Отправки, требующие проверки</h2><div id="queues"></div></section>
+    </section>
+    <section id="activity" hidden>
+      <div class="filters">
+        <label><span id="accountLabel">Кабинет</span><select id="account" aria-labelledby="accountLabel"><option value="all">Все кабинеты</option></select></label>
+        <label><span id="moduleLabel">Раздел</span><select id="module" aria-labelledby="moduleLabel"><option value="all">Все разделы</option></select></label>
+        <label><span id="actorLabel">Автор</span><select id="actor" aria-labelledby="actorLabel"><option value="all">Все авторы</option></select></label>
+      </div>
+      <section class="panel"><div class="list-head"><h2>События</h2><span id="eventCount"></span></div>
+        <div id="events"></div><nav id="pages" aria-label="Страницы журнала"></nav>
+      </section>
+    </section>
+  </main>
+  <dialog id="securityDialog" aria-labelledby="mfaTitle">
+    <button type="button" id="closeSecurity" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    {% with standalone_security=true %}{% include "security.html" %}{% endwith %}
+  </dialog>
+</body></html>

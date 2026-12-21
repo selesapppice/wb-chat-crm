@@ -1,0 +1,18 @@
+<div class="cabinet-picker" id="cabinetPicker" hidden>
+  <button type="button" class="cabinet-picker-trigger" aria-expanded="false" aria-controls="cabinetChoice" aria-haspopup="dialog">Выбрать кабинеты</button>
+  <form id="cabinetChoice" class="cabinet-picker-panel" role="dialog" aria-label="Выбор открытых кабинетов" hidden>
+    <label class="cabinet-picker-search">Поиск кабинета
+      <input type="search" autocomplete="off" placeholder="Название или код кабинета">
+    </label>
+    <fieldset>
+      <legend id="cabinetSelectionScope">Открытые вкладки</legend>
+      <div class="cabinet-bulk" hidden>
+        <button type="button" data-select="all" aria-controls="cabinetPickerList" aria-describedby="cabinetSelectionScope">Выбрать все</button>
+        <button type="button" data-select="none" aria-controls="cabinetPickerList" aria-describedby="cabinetSelectionScope">Снять выбор</button>
+      </div>
+      <div class="cabinet-picker-list" id="cabinetPickerList"></div>
+    </fieldset>
+    <p class="cabinet-picker-status" role="status"></p>
+    <div class="cabinet-picker-actions"><button type="button" data-cabinet-cancel>Отмена</button><button type="submit">Применить</button></div>
+  </form>
+</div>

@@ -1,0 +1,212 @@
+/* Keep the logo, actions and sticky list offsets aligned across both shells. */
+.app-shell { --crm-bar-height:54px }
+@media (min-width:761px) and (max-height:640px) {
+  .app-shell { --crm-bar-height:50px }
+}
+@media (max-width:760px) {
+  .app-shell:has(.cabinet-global-head .topbar-actions) { --crm-bar-height:88px }
+  .app-shell .cabinet-global-head > .topbar {row-gap:5px}
+}
+.app-shell > .rail .brand {height:54px}
+@media (min-width:761px) {
+  .app-shell > .rail .brand {height:var(--crm-bar-height)}
+}
+.app-shell .cabinet-global-head > .topbar {
+  height:var(--crm-bar-height);
+  min-height:var(--crm-bar-height);
+  padding-block:5px;
+  --bar-line:var(--line,var(--ws-border,#e3e6ee));
+  --bar-fg:var(--text,var(--ws-text,#161727));
+  --bar-faint:var(--muted,var(--ws-muted,#60677a));
+  --bar-highlight:var(--primary-dark,var(--ws-accent,#5f37c7));
+  background:var(--surface,var(--ws-surface,white));
+  color:var(--bar-fg);
+  border-bottom:1px solid var(--bar-line);
+  padding-inline:clamp(16px,2vw,28px);
+  font-family:Inter,"Segoe UI",Arial,sans-serif;
+}
+.app-shell .cabinet-global-head .topbar .cabinet-picker-trigger {
+  box-sizing:border-box; width:156px; padding-inline:10px; height:36px;
+  justify-content:center; font:600 13px/1.2 Inter,"Segoe UI",Arial,sans-serif;
+}
+.app-shell .cabinet-global-head .topbar .breadcrumb {
+  margin:0; height:36px; display:flex; align-items:center;
+  gap:8px; color:var(--bar-faint); font-size:14px; line-height:1.25;
+}
+.app-shell .cabinet-global-head .breadcrumb :is(h1,strong,#topTitle) {
+  font:700 16px/20px Inter,"Segoe UI",Arial,sans-serif;
+  letter-spacing:0; white-space:nowrap; margin:0; padding:0; color:var(--bar-fg);
+}
+.app-shell .cabinet-global-head .topbar .topbar-actions {
+  display:flex; align-items:center; justify-content:flex-end; gap:8px; padding:0;
+  flex:0 0 auto; min-width:0; flex-wrap:nowrap; margin:0;
+}
+.app-shell .cabinet-global-head .topbar :is(.version-pill,.mode-pill) {
+  box-sizing:border-box; display:inline-flex; justify-content:center; align-items:center;
+  height:30px; border-radius:8px; padding:0 6px; flex:none;
+  font:600 12px/1.1 Inter,"Segoe UI",Arial,sans-serif;
+  white-space:normal; text-align:center; font-variant-numeric:tabular-nums;
+}
+.app-shell .cabinet-global-head .topbar .version-pill {
+  width:62px; color:var(--bar-faint); border:1px solid var(--bar-line); background:transparent;
+}
+.app-shell .cabinet-global-head .topbar .mode-pill {
+  width:174px; background:var(--violet-soft,#f1edff); color:var(--bar-highlight);
+}
+.app-shell .cabinet-global-head .topbar .mode-pill.read-only {background:#fff1df; color:#91470c}
+.app-shell .cabinet-global-head .topbar .mode-pill.account-error {background:#ffedf1; color:#a1253a}
+.app-shell .cabinet-global-head .topbar :is(#refreshWorkspace,#syncButton) {
+  box-sizing:border-box; display:inline-flex; justify-content:center; align-items:center;
+  height:36px; min-height:36px; width:112px; flex:none; margin:0; padding:0 6px; gap:6px;
+  background:color-mix(in srgb,var(--bar-highlight) 7%,transparent);
+  color:var(--bar-highlight); border:1px solid color-mix(in srgb,var(--bar-highlight) 22%,transparent);
+  border-radius:9px; font:600 13px/1.2 Inter,"Segoe UI",Arial,sans-serif; white-space:nowrap;
+}
+.app-shell .cabinet-global-head .topbar :is(#refreshWorkspace,#syncButton) svg {
+  display:block; width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8;
+  stroke-linejoin:round; stroke-linecap:round;
+}
+@media (min-width:761px) and (max-width:895px) {
+  .app-shell .cabinet-global-head .topbar .breadcrumb > span {display:none}
+}
+@media (max-width:760px) {
+  .app-shell .cabinet-global-head > .topbar {padding-inline:12px}
+  .app-shell .cabinet-global-head .topbar .cabinet-picker-trigger {width:138px; padding-inline:5px;font-size:12px}
+  .app-shell .cabinet-global-head .topbar .breadcrumb :is(h1,strong,#topTitle) {font-size:14px;line-height:18px}
+  .app-shell .cabinet-global-head .topbar .topbar-actions {gap:6px; width:100%; justify-content:flex-start}
+  .app-shell .cabinet-global-head .topbar .mode-pill {width:152px; font-size:11px}
+}
+@media (max-width:426px) {
+  .app-shell .cabinet-global-head .topbar .version-pill {width:49px; font-size:11px;padding:0 2px}
+  .app-shell .cabinet-global-head .topbar .mode-pill {flex:1 1 0; min-width:0; font-size:11px; height:32px}
+}
+@media (max-width:379px) {
+  .app-shell .cabinet-global-head .topbar :is(#refreshWorkspace,#syncButton) {width:40px; font-size:0; gap:0}
+}
+@media (min-width:761px) and (max-height:640px) {
+  #analyticsNavigation {height:58px}
+}
+/* Filters and section-specific settings stay below the global header. */
+#mainContent > #workspaceTools {min-width:0}
+#workspaceTools > #toolbar {margin-block:0;min-width:0}
+#workspaceTools:has(> #toolbar:empty):has(> #analyticsScopeWrap[hidden]) {display:none}
+#workspaceTools:has(.an-period) {display:flex; flex-wrap:wrap; align-items:center; gap:10px 20px}
+#workspaceTools:has(.an-period) > #toolbar {flex:1 1 330px}
+#workspaceTools #analyticsScopeWrap {
+  height:44px; min-width:0; width:min(100%,290px); max-width:100%;
+  grid-template-columns:auto minmax(0,1fr); gap:8px; border-radius:10px;
+}
+#workspaceTools #analyticsScopeWrap select {width:100%; min-width:0}
+#workspaceTools #analyticsScopeWrap span {font-size:13px;font-weight:600; text-transform:none; letter-spacing:normal}
+/* Keep the title on the same baseline with or without the 38px action buttons. */
+#mainContent.main .page-head > div:first-child {
+  margin-inline-end: auto;
+  min-height: 38px;
+  align-self: flex-start;
+}
+#mainContent .page-head {flex-wrap:wrap; gap:10px 16px}
+#quickAI > summary, #workspaceConsultant > button {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 7px 12px;
+  gap: 8px;
+  border-radius: 10px;
+  font: 700 14px/1.35 var(--crm-ui-font);
+}
+#quickAI > summary {list-style: none; background: var(--ws-surface, white);}
+#quickAI > summary::-webkit-details-marker {display: none}
+#quickAI > summary::after {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: inherit;
+  background: currentColor;
+  mask: var(--crm-select-arrow) center / contain no-repeat;
+  transform-origin: center;
+}
+#quickAI[open] > summary {background: var(--action-selected); color: var(--action-ink);}
+#quickAI[open] > summary::after {transform: rotate(180deg)}
+@media (prefers-reduced-motion: no-preference) {
+  #quickAI > summary::after {transition: transform 170ms ease-in-out}
+  #quickAI[open] .quick-ai-panel {animation: crm-quick-in 150ms ease-out}
+  @keyframes crm-quick-in {from {opacity:0; transform:translateY(-4px)}}
+}
+@container section-title (width < 300px) {
+  #quickAI > summary, #workspaceConsultant > button {padding-inline: 6px; gap:4px; font-size: 12px}
+}
+
+@media (max-width:760px) {
+  #quickAI .quick-ai-panel {position:fixed;right:12px;top:104px;max-height:calc(100dvh - 122px); z-index:40}
+  #workspaceTools:has(.an-period) {gap:8px}
+  #workspaceTools #analyticsScopeWrap {width:100%}
+}
+@media (max-height:480px) {#quickAI .quick-ai-panel {top:12px;max-height:calc(100dvh - 24px)}}
+
+/* The second row only exists when the owner tools are present. */
+@media(max-width:760px) {
+  .app-shell .cabinet-global-head > .topbar:not(:has(.topbar-actions)) {
+    grid-template-rows:36px;
+  }
+}
+#mainContent .page-head:has(> #refreshReport:not([hidden])) > div:first-child {
+  flex:0 0 auto;
+}
+@container section-title (width < 255px) {
+  #mainContent .page-head #refreshReport {font-size:12px;padding-inline:7px;gap:4px}
+}
+
+/* A short toolbar and a shared edge for the header, tabs and page. */
+.app-shell {
+  --edge: clamp(12px, 1.15vw, 22px);
+  --block-gap: clamp(12px, .85vw, 14px);
+}
+.app-shell .cabinet-global-head > .topbar,
+.app-shell .cabinet-global-head > .cabinet-tabs-bar,
+.app-shell #analyticsNavigation { padding-inline: var(--edge); }
+#mainContent.main {
+  width: 100%;
+  min-width: 0;
+  padding: clamp(12px, 1vw, 18px) var(--edge) 24px;
+  gap: var(--block-gap);
+}
+#mainContent.main :is(.review-results, .review-toolbar, .report-workspace, .an-view),
+#mainContent .content {gap: var(--block-gap)}
+#mainContent .page-head {gap: 8px 10px;}
+#mainContent :is(.review-card, .return-card, .official-order) {
+  padding: clamp(12px, .95vw, 16px) clamp(12px, 1.1vw, 18px);
+}
+#mainContent .an-view > .card {padding: clamp(12px, 1.1vw, 18px);}
+#mainContent [data-return-toolbar] {max-width: 1220px;}
+#mainContent [data-return-toolbar] > :is(.return-search,.return-warning-settings) {width: 100%}
+@media (min-width: 761px) {
+  .app-shell :is(.inbox-head,.conversation-head,.conversation-context,.composer) {padding-inline: 14px}
+}
+@media (min-width: 761px) and (min-height: 700px) {
+  .app-shell .inbox-head {padding-block: 14px}
+  .app-shell .conversation-head {padding-block: 10px}
+}
+/* Size labels and text independently of the width allocated to tables. */
+@media (min-width: 1500px) {
+  #mainContent .page-head h1, .app-shell #dialogListTitle {font-size: clamp(26px, 1.65vw, 30px);}
+  #content .review-product-title h2, #content .order-product h2 {font-size: clamp(19px, 1.18vw, 22px);}
+  #content .review-card :is(.article-with-date, .review-meta), #content .return-facts dt,
+  #mainContent .review-filters label, #mainContent .report-filter-grid label {font-size: 14px;}
+  #mainContent .review-filters :is(.search,.select), #mainContent .an-view :is(th,td) {font-size: 15px;}
+  #content .review-card :is(.review-copy, .question-message) > p,
+  #content .review-card .review-text, #content .return-comment, .messages .bubble > p {
+    font-size: clamp(17px, 1vw, 18px);
+    line-height: 1.52;
+  }
+  #content :is(.review-copy p, .review-text, .return-comment) {max-width: 84ch;}
+  #mainContent [data-return-toolbar] {grid-template-columns: minmax(0, 1fr) minmax(370px, 40%);}
+  #mainContent [data-return-toolbar]:not(:has(.return-warning-settings:not(:empty))) {grid-template-columns: minmax(0, 760px);}
+  #content .review-columns {grid-template-columns: clamp(310px, 24vw, 450px) minmax(0, 1fr);}
+}
+@media (max-width:760px) {
+  .app-shell {--edge: 10px;}
+  #mainContent.main {padding-top: 10px;}
+}

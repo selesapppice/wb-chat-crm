@@ -1,0 +1,159 @@
+.question-indicators { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 13px; }
+.question-indicators [data-wb-indicator] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--ws-surface, #f1ecff);
+  color:var(--ws-accent, #5d36b8);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.question-indicators [data-wb-indicator="sales_impact"] { background: var(--ws-surface, #e7f6ef); color: #146747; }
+html:is([data-theme="dark"], [data-theme="elden"]) .question-indicators [data-wb-indicator="sales_impact"] {
+  background: #203b32;
+  color: #a0e3c1;
+}
+.question-indicators svg {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Separate the exchange from the product metadata and reply controls. */
+#content .question-card .question-message {
+  min-width: 0;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ws-muted, #687590) 7%, var(--ws-surface, white));
+}
+#content .question-card .question-answer {
+  margin-top: 8px;
+  background: color-mix(in srgb, var(--action-stroke) 10%, var(--ws-surface, white));
+}
+.question-message-head, .question-message-head .review-row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  margin: 0;
+  min-width: 0;
+}
+.question-message-head { justify-content: space-between; }
+#content .question-message-head h3 {
+  margin: 0;
+  color: var(--ws-text, #282738);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+#content .question-answer h3 { color: var(--action-ink); }
+.question-message-head .tag {
+  padding: 3px 8px;
+  line-height: 1.45;
+  background: var(--ws-surface, white);
+  border-radius: 7px;
+}
+.question-message-head .tag.answered {color: var(--action-ink); background: var(--action-selected);}
+.question-message-head .tag.orange {color: #89500d; background: #fff0dc;}
+.question-message-head .review-meta {overflow-wrap: anywhere; font-size: 13px;}
+#content .question-message > p {
+  margin: 6px 0 0;
+  max-width: 84ch;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ws-text, #242234);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+}
+@media (max-width: 640px) {
+  #content .question-card .question-message {padding: 12px;}
+  #content .question-message > p {font-size: 15px;}
+}
+.question-facts { margin-top: 15px; padding-top: 12px; border-top: 1px solid var(--ws-border, #e8e4ed); }
+.question-facts h3 { margin: 0 0 5px; font-size: 17px; }
+.question-facts .review-facts { margin-top: 0; gap: 5px; }
+.question-facts dd { white-space: pre-line; }
+
+/* Same action hierarchy in the question list and the detail view. */
+#content .question-card > .question-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 100%;
+  min-height: 42px;
+  padding: 8px 14px;
+  gap: 10px;
+  margin-top: 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--action-stroke) 38%, var(--ws-surface, white));
+  background: var(--action-surface);
+  color: var(--action-ink);
+  text-decoration: none;
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 700;
+}
+#content .question-card > .question-open:is(:hover, :focus-visible) {
+  border-color: var(--action-stroke);
+  background: var(--action-hover);
+}
+#content .question-card > .question-open:focus-visible,
+#content .review-card .draft-actions button:focus-visible {
+  outline: 2px solid var(--action-focus);
+  outline-offset: -2px;
+}
+#content .review-card .reply-editor { min-width: 0; max-width: 100%; }
+#content .review-card .draft-actions {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 5px;
+}
+#content .review-card .draft-actions button {
+  flex: none;
+  white-space: nowrap;
+  margin: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+}
+#content .review-card .draft-actions [data-open-send="public"] { margin-left: auto; }
+@media (max-width: 640px) {
+  #content .question-card > .question-open { width: 100%; min-height: 44px; }
+  #content .review-card .draft-actions button { min-height: 44px; }
+}
+@media (max-width: 360px) {
+  #content .review-card .draft-actions button { padding-inline: 5px; font-size: 12px; }
+}
+
+
+.question-thread {
+  container: question-thread / inline-size;
+  margin-block: 12px;
+  display: grid;
+  gap: 8px;
+  grid-auto-columns: minmax(0,1fr);
+}
+#content .question-thread .question-message {margin: 0;}
+@container question-thread (width >= 1120px) {
+  .question-thread:has(.question-answer) .question-message {grid-row: 1;}
+  .question-thread .question-answer {grid-column: 2;}
+}

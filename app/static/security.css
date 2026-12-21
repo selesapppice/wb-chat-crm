@@ -1,0 +1,32 @@
+#securityDialog {
+  border:0; padding:26px; width:min(500px,94vw); max-height:90vh;
+  border-radius:18px; color:inherit; box-shadow:0 20px 60px #20152f26
+}
+#securityDialog::backdrop { background:#18122f66 }
+#closeSecurity { float:right; padding:0 9px; min-height:32px; font-size:20px; line-height:1 }
+.settings-nav { overflow-y:auto }
+#mfaPanel { color:var(--text,#242332); font-size:15px; line-height:1.48; max-width:560px }
+#mfaPanel [hidden], #mfaPanel p:empty { display:none!important }
+#mfaPanel h3 { margin:0 0 8px; font-size:20px }
+#mfaPanel h4 { margin:18px 0 4px; font-size:17px }
+#mfaPanel p { margin:0 0 14px; color:var(--muted,#655f73); font-size:14px }
+#mfaStatus::before { content:""; display:inline-block; width:9px; height:9px; margin-right:8px; border-radius:50%; background:var(--muted,#747283) }
+#mfaStatus[data-on="true"]::before { background:#299361 }
+#mfaPanel label { display:grid; gap:6px; margin-bottom:16px; font-weight:600; font-size:14px }
+#mfaPanel input, #mfaPanel button {
+  min-height:42px; padding:9px 13px; font:inherit; border-radius:10px;
+  color:inherit; background:var(--surface,#fff); border:1px solid var(--line-strong,#ddd9e6)
+}
+#mfaPanel input { width:100%; min-width:0; font-weight:400; font-size:16px }
+#mfaPanel button { cursor:pointer; font-weight:600; font-size:14px }
+#mfaPanel button:disabled { opacity:.6; cursor:wait }
+#mfaPanel .mfa-primary { background:var(--primary,#6c3bd4); color:white; border-color:transparent }
+#mfaForm[data-step="disable"] #mfaSubmit { color:var(--red,#ab314f); background:transparent; border-color:currentColor }
+#mfaPanel :focus-visible { outline:2px solid var(--primary,#6c3bd4); outline-offset:2px }
+#mfaPanel .mfa-actions { display:flex; gap:10px; flex-wrap:wrap }
+#mfaPanel .mfa-box { padding:16px; border-radius:12px; background:var(--soft,#f5f3fc); margin:12px 0; overflow-wrap:anywhere }
+#mfaAccount { display:block; font-size:14px }
+#mfaSecret, #mfaRecoveryCodes { user-select:all; white-space:pre-wrap; font:600 15px/1.65 ui-monospace,Consolas,monospace }
+#mfaSecret { display:block; margin:6px 0 12px; letter-spacing:.045em }
+#mfaPanel #mfaCopyStatus, #mfaPanel #mfaError { margin-top:12px }
+#mfaPanel #mfaError { color:var(--red,#aa2947) }

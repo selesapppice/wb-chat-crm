@@ -1,0 +1,72 @@
+[data-nav-label] { position: relative; }
+[data-saved-unread] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  min-width: 22px;
+  box-sizing: border-box;
+  margin-left: auto;
+  padding: 0 6px 1px;
+  border-radius: 999px;
+  background: #6845d9;
+  color: #fff;
+  font: 700 12px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+[data-saved-unread][hidden] { display: none; }
+@media (max-width: 1050px) {
+  .rail-button [data-saved-unread] { position: absolute; top: -1px; right: -2px; height: 17px; min-width: 17px; padding: 0 3px 1px; font-size: 9px; }
+}
+@media (max-width: 800px) {
+  .rail-nav [data-saved-unread] { position: absolute; top: 0; right: 0; height: 17px; min-width: 17px; padding: 0 3px 1px; font-size: 9px; }
+  .rail-nav .rail-link[data-nav-label]::before { content: "◻"; font-size: 19px; }
+}
+.ops-new-notice {position:fixed;right:18px;bottom:18px;z-index:1100;max-width:min(360px,calc(100vw - 36px));padding:13px 18px;background:#30234f;color:white;font:600 14px/1.5 system-ui,sans-serif;border-radius:12px;box-shadow:0 6px 24px #25173c33}
+
+/* Same filled navigation symbols in the chat and workspace rails. */
+.rail .nav-glyph, .rail #operationsNav .nav-glyph, .rail #teamNav .nav-glyph {
+  display:block; flex:none; width:23px; height:23px; fill:currentColor; stroke:none;
+  margin:0; pointer-events:none;
+}
+.rail :is(.rail-button,.rail-nav>a,.rail-nav>button) {
+  position:relative; display:flex; align-items:center; gap:11px; overflow:visible;
+  color:var(--muted,var(--ws-text, #53596b)); border-radius:12px;
+}
+.rail :is(.rail-button,.rail-nav>a,.rail-nav>button):is(.active,:hover,:focus-visible) {
+  color:var(--primary,#693ced); background:var(--violet-soft,var(--ws-surface, #efeaff));
+}
+.rail .rail-nav :is(a,button)::before { content:none !important; }
+.rail :is(.rail-button,.rail-nav>a,.rail-nav>button) [data-saved-unread] { flex:none; }
+@media(min-width:1051px) {
+  .rail>.rail-button {padding:0 10px 0 19px;gap:10px;justify-content:flex-start}
+  .rail>.rail-button>span {font-size:14px}
+  .rail>.rail-button [data-saved-unread]{font-size:11px;padding-inline:5px}
+}
+@media(min-width:801px) {
+  .rail .rail-nav :is(a,button) {padding-inline:11px;gap:9px;font-size:14px}
+  .rail .rail-nav :is(a,button)>span {min-width:0;line-height:1.2}
+}
+@media(max-width:1050px) {
+  .rail>.rail-button {overflow:visible!important;width:44px;height:45px;min-height:45px;justify-content:center;gap:0;padding:0}
+  .rail>.rail-button :is([data-saved-unread], [data-ops-badge]:not([hidden])) {
+    position:absolute;top:-4px;right:-6px;margin:0;box-sizing:border-box;
+    border:2px solid var(--surface,var(--ws-border, #fff));height:18px;min-width:18px;padding:0 4px 1px;font:700 10px/1 "Segoe UI",sans-serif;
+  }
+}
+@media(max-width:800px) {
+  .rail .rail-nav :is(a,button) {width:44px;height:45px;min-height:45px;justify-self:center;justify-content:center;gap:0;padding:0}
+  .rail .rail-nav :is(a,button)>span{display:none}
+  .rail .rail-nav :is(a,button) :is([data-saved-unread], [data-ops-badge]:not([hidden])) {
+    position:absolute;top:-4px;right:-6px;margin:0;box-sizing:border-box;
+    border:2px solid var(--ws-border, #fff);height:18px;min-width:18px;padding:0 4px 1px;font:700 10px/1 "Segoe UI",sans-serif;
+  }
+}
+@media(max-width:760px){
+  .rail:has(#settingsButton) {width:64px;flex-basis:64px;padding-inline:6px}
+}
+
+#operationsNav {position:relative}
+#operationsNav svg {flex:none;width:20px;height:20px}
+#operationsNav [data-ops-badge]:not([hidden]) {display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 4px;box-sizing:border-box;border-radius:10px;background:#943b39;color:#fff;font:700 12px/1 system-ui,sans-serif}

@@ -1,0 +1,23 @@
+{# A workspace user without the chats permission can still edit personal tabs. #}
+<link rel="stylesheet" href="/static/cabinet-preferences.css?v={{ static_revision }}-r1216-13">
+<link rel="stylesheet" href="/static/workspace-personal-settings.css?v={{ static_revision }}">
+<button type="button" class="rail-link personal-cabinet-link" id="workspacePersonalButton"
+        aria-haspopup="dialog" aria-controls="workspacePersonalSettings" title="Мои вкладки ИП" aria-label="Мои вкладки ИП">
+  <svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#nav-settings"></use></svg>
+  <span>Мои вкладки ИП</span>
+</button>
+<dialog id="workspacePersonalSettings" aria-labelledby="workspacePersonalTitle">
+  <header>
+    <h2 id="workspacePersonalTitle">Мои вкладки ИП</h2>
+    <button type="button" autofocus aria-label="Закрыть настройки" data-personal-close>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg>
+    </button>
+  </header>
+  <div class="workspace-personal-body">
+    <svg aria-hidden="true" width="0" height="0" style="position:absolute"><symbol id="icon-search" viewBox="0 0 24 24"><g stroke="currentColor" fill="none" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></g></symbol></svg>
+    {% include "cabinet_preferences.html" %}
+  </div>
+  <footer><button type="button" data-personal-close>Готово</button></footer>
+</dialog>
+<script defer src="/static/cabinet-preferences.js?v={{ static_revision }}-r1216-13"></script>
+<script defer src="/static/workspace-personal-settings.js?v={{ static_revision }}"></script>

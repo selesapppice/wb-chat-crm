@@ -1,0 +1,129 @@
+:root {
+  --ink:#171623; --muted:#706f82; --line:#e7e6ee; --accent:#6c39df; --light:#f2edff;
+  color:var(--ink); background:#f8f8fb; font:16px/1.45 Inter,"Segoe UI",Arial,sans-serif;
+}
+* { box-sizing:border-box }
+[hidden],#notice:empty,.error:empty { display:none!important }
+body,h1,h2,p { margin:0 }
+h1,h2 { line-height:1.2; letter-spacing:-.035em }
+h1 { font-size:clamp(30px,3vw,38px); margin-bottom:8px }
+h2 { font-size:25px }
+a { display:inline-flex; align-items:center; gap:8px; color:var(--ink); text-decoration:none }
+a:hover,.quiet:hover { color:var(--accent) }
+svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; flex:none }
+button,input,select { font:inherit; color:inherit; border:1px solid transparent; border-radius:10px; min-width:0 }
+button { display:inline-flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; padding:0 17px; background:var(--accent); color:white; min-height:44px; font-weight:600; font-size:15px }
+button:hover { background:#5926cb }
+button:disabled { opacity:.55; cursor:default }
+button.secondary { color:#373448; background:white; border-color:#dedde7 }
+button.secondary:hover { color:var(--accent); border-color:#cab6fb; background:#faf9ff }
+button.quiet { background:transparent; color:#565368; padding:0 8px }
+button.quiet:hover { background:var(--light); color:#5429bc }
+button.danger { background:#bf314c }
+button.danger:hover { background:#ab233d }
+input,select { width:100%; height:46px; padding:0 13px; background:white; border-color:#dbdae5 }
+input:read-only,select:disabled { background:#f7f7fa; color:#746f83 }
+input::placeholder { color:#848298 }
+:focus-visible { outline:3px solid #bda6fe; outline-offset:2px }
+header { background:white; border-bottom:1px solid var(--line) }
+.bar,main { width:min(1144px,100% - 80px); margin:auto }
+.bar,.heading,.toolbar,.dialog-heading,.buttons { display:flex; align-items:center; gap:16px }
+.bar { min-height:76px }
+.brand { font-weight:700; font-size:19px; letter-spacing:-.025em; gap:12px; margin-right:auto; flex:none }
+.brand span { display:block; width:32px; height:32px; border-radius:50%; background:var(--accent) }
+.identity { min-width:0; text-align:right; font-size:15px; margin-right:5px }
+.identity strong,.identity span { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.identity span,.hint { color:var(--muted); font-size:14px }
+.back { margin:32px 0 26px; font-size:15px; color:var(--muted); font-weight:500 }
+.back svg { width:17px }
+.heading,.dialog-heading { justify-content:space-between }
+.heading { margin-bottom:27px }
+.heading p,#accessText { color:var(--muted) }
+#addUser { min-height:48px; padding:0 20px }
+#notice,.error { margin:16px 0; background:var(--light); color:#5b2abe; padding:13px 16px; font-size:15px; border-radius:10px }
+#notice.error,.error { color:#ac2441; background:#fff0f2 }
+.panel { border:1px solid var(--line); border-radius:18px; background:white; overflow:hidden; margin-bottom:56px; box-shadow:0 3px 12px #30245205 }
+.toolbar { padding:22px 26px; gap:12px }
+.search { display:flex; position:relative; align-items:center; max-width:390px; flex:1 }
+.search svg { position:absolute; left:14px; color:#89869a }
+.search input { padding-left:44px }
+#statusFilter { width:auto; min-width:184px; cursor:pointer }
+#count { margin-left:auto; color:var(--muted); font-size:14px; font-variant-numeric:tabular-nums }
+.columns,.user { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(150px,1fr) minmax(130px,.8fr) 223px; gap:16px; align-items:center; padding:18px 26px; border-top:1px solid var(--line) }
+.columns { background:#fafafd; color:#686779; font-size:14px; font-weight:600; padding-block:12px }
+.columns span:last-child { text-align:right; padding-right:10px }
+.user:hover { background:#fcfbff }
+.person { display:flex; align-items:center; gap:13px; min-width:0; overflow-wrap:anywhere }
+.person strong { font-weight:630 }
+.avatar { display:grid; place-items:center; flex:none; border-radius:50%; background:var(--light); color:#6631d1; width:44px; height:44px; font-size:15px; font-weight:650 }
+.login { display:block; color:var(--muted); font-size:14px; margin-top:3px }
+.role { color:#4f4b62; font-size:15px }
+.badge { display:inline-flex; align-items:center; justify-self:start; font-size:14px; font-weight:550; padding:4px 11px; border-radius:30px; color:#137051; background:#eaf9f2; gap:7px }
+.badge::before { content:""; border-radius:50%; background:currentColor; width:7px; height:7px }
+.badge.off { color:#6c6878; background:#f2f1f4 }
+.actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:6px }
+.actions button { font-size:14px; min-height:38px; padding-inline:11px }
+.empty { text-align:center; color:var(--muted); padding:48px 22px }
+.empty button { display:flex; margin:16px auto 0 }
+dialog { border:1px solid var(--line); border-radius:20px; padding:28px; width:min(460px,100% - 32px); max-height:calc(100dvh - 32px); color:inherit; box-shadow:0 20px 80px #19122d29 }
+dialog::backdrop { background:#19132f52; backdrop-filter:blur(3px) }
+dialog label { display:block; font-weight:600; font-size:15px; margin:15px 0 6px }
+#pultPermissions fieldset { margin:16px 0; border:1px solid var(--line); border-radius:12px; min-width:0 }
+#pultPermissions fieldset label { display:flex; align-items:center; gap:10px; margin:8px 0 }
+#pultPermissions input[type=checkbox] { width:20px; height:20px; padding:0; flex:none }
+dialog .close { min-height:34px }
+.hint { margin-top:7px }
+#accessText { margin-top:14px; overflow-wrap:anywhere }
+.buttons { gap:10px; justify-content:flex-end; margin-top:24px }
+#changePassword { color:var(--accent); margin:14px 0 0 -8px }
+.owner-panel { padding:24px 26px }
+.owner-panel h1 { margin-bottom:10px }
+.owner-panel form { max-width:420px }
+.owner-panel label { display:block; font-weight:600; font-size:15px; margin:15px 0 6px }
+.heading.compact { margin-bottom:0; align-items:flex-start }
+.heading.compact .actions { flex-wrap:wrap }
+code { font:14px ui-monospace,Consolas,monospace; background:#f4f3f8; padding:1px 5px; border-radius:5px }
+fieldset { border:1px solid var(--line); border-radius:12px; margin:14px 0 0; padding:6px 14px 12px; display:grid; gap:2px }
+legend { font-weight:600; font-size:15px; padding:0 5px }
+dialog label.check,fieldset label { display:flex; align-items:flex-start; gap:9px; font-weight:500; margin:8px 0 0 }
+label.check input,fieldset input { width:18px; height:18px; flex:none; margin-top:2px; accent-color:var(--accent) }
+fieldset label small { display:block; color:var(--muted); font-size:13px; font-weight:400 }
+.hint.warning { color:#8a4b00 }
+.codes { columns:2; font:15px/1.9 ui-monospace,Consolas,monospace; margin:12px 0 0; padding-left:26px }
+#userDialog { width:min(560px,100% - 32px) }
+@media (max-width:950px) {
+  .bar,main { width:calc(100% - 40px) }
+  .columns { display:none }
+  .user { grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:17px 20px }
+  .person { grid-row:1; grid-column:1 }
+  .role { grid-column:1; grid-row:2; padding-left:57px }
+  .badge { grid-column:2; grid-row:1; justify-self:end }
+  .actions { grid-row:2; grid-column:2 }
+  .toolbar { padding:18px 20px; flex-wrap:wrap }
+  #count { display:none }
+}
+@media (max-width:650px) {
+  .identity { display:none }
+  .bar { min-height:64px; flex-wrap:wrap; gap:4px 8px; padding-block:4px }
+  .brand { font-size:16px; gap:7px }
+  .brand span { width:26px; height:26px }
+  .back { margin:20px 0 }
+  .heading,.toolbar { align-items:stretch; flex-direction:column }
+  .heading { margin-bottom:18px }
+  .search { max-width:none; flex:auto }
+  .toolbar,.user { padding:16px }
+  .person { gap:9px }
+  .avatar { width:36px; height:36px; font-size:13px }
+  .badge { font-size:12px; padding:4px 8px }
+  .role { padding-left:45px; grid-column:1/-1 }
+  .actions { grid-row:3; grid-column:1/-1; justify-content:flex-start; margin-top:5px }
+  dialog { padding:20px }
+  .buttons { flex-wrap:wrap-reverse }
+  .buttons button { flex:1 0 auto }
+}
+
+/* Keep the preset and actions stationary when a different role hint appears. */
+html { overflow-y: scroll; scrollbar-width: thin; }
+#roleHelp { min-height: 2lh; }
+@media (max-width: 520px) { #roleHelp { min-height: 3lh; } }
+@media (max-width: 370px) { #roleHelp { min-height: 4lh; } }

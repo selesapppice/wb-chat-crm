@@ -1,0 +1,60 @@
+/* Card titles remain readable when the catalogue or a long identifier narrows a column. */
+#content :is(.review-card-heading, .order-product, .official-order, .report-history-card) h2,
+#content :is(.review-card, .daily-report, .report-comparison) h3,
+#content :is(.review-catalog, .report-table-card) h2 {
+  font-size: 17px;
+  line-height: 1.35;
+  letter-spacing: normal;
+  font-weight: 650;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+#content > :is(.question-card, .review-detail, .return-detail) .review-product-title h2 {
+  font-size: 21px;
+  line-height: 1.28;
+}
+#content .review-card-heading {
+  align-items: flex-start;
+  row-gap: 8px;
+}
+#content .review-product-title {
+  flex-basis: min(295px, 70%);
+  overflow-wrap: anywhere;
+}
+#content .review-product-title h2 { margin: 0 0 4px; }
+#content .review-card-heading :is([data-return-status], time) {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#content :is(.report-history-card, .official-order, .card:has(.order-product)) .card-head {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+#content :is(.report-history-card, .official-order, .card:has(.order-product)) .card-head > div {
+  min-width: 0;
+  flex: 1 1 300px;
+  overflow-wrap: anywhere;
+}
+#content .order-product > div { min-width: 0; }
+#content :is(.report-history-card, .official-order, .order-product) h2 { margin: 8px 0 0; }
+#content :is(.review-card section h3, .review-product-row strong),
+#content:has(.official-order, .order-product) > .section-label {
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 650;
+  letter-spacing: normal;
+  text-transform: none;
+}
+#content .review-list-title {
+  color: var(--ws-muted, #636577);
+  font-size: 14px;
+  font-weight: 500;
+  text-transform: none;
+}
+#content .review-list-title strong {
+  margin-inline-start: 4px;
+  color: var(--ws-text, #383746);
+  font-variant-numeric: tabular-nums;
+}

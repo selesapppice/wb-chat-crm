@@ -1,0 +1,142 @@
+.conversation .bubble {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.drawer-backdrop .drawer,
+.manager-report-modal .report-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#orderDrawer header > div,
+#reportModal header > div,
+.manager-report-modal .report-list button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#orderSubtitle,
+#reportContext {
+  max-block-size: 3lh;
+  overflow: auto;
+}
+
+#orderDrawer .product-summary,
+#orderDrawer .product-summary h3,
+.manager-report-modal .report-body > *,
+#reportForm label,
+#reportForm input,
+#reportForm select {
+  min-width: 0;
+}
+
+#orderDrawer .product-summary h3 {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1180px) {
+  .conversation-context .chat-summary-item span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 760px) {
+  .conversation-content:not(.hidden) {
+    grid-template-rows: max-content max-content minmax(150px, 1fr) max-content;
+  }
+
+  .conversation-head .conversation-actions {
+    margin-inline-start: 0;
+    min-width: 0;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 900px) {
+  .conversation-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 10px;
+    padding-block: 10px;
+  }
+
+  .conversation-head .conversation-actions {
+    grid-column: 1 / -1;
+    margin-inline-start: 0;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 760px) {
+  .conversation-head {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+  }
+
+  .conversation-head .conversation-actions {
+    width: auto;
+  }
+}
+
+/* Keep the conversation usable on short phones; full details remain in the drawer. */
+.mobile-read-only-notice { display: none; }
+@media (max-width: 760px) {
+  .conversation-content:not(.hidden) {
+    min-height: 0;
+    grid-template-rows: max-content max-content minmax(120px, 1fr) max-content;
+  }
+  .conversation-head {
+    padding: 10px 12px;
+    gap: 6px 8px;
+  }
+  .conversation-head .mobile-chat-back {
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
+  }
+  .conversation-head .mobile-chat-back::before {
+    content: "←";
+    font-size: 22px;
+    line-height: 1;
+  }
+  .conversation-context:has(.chat-summary-item) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .conversation-context .chat-summary-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 5px;
+  }
+  .conversation-context .chat-summary-item span { display: none; }
+  .composer.read-only .template-row,
+  .composer.read-only .composer-box { display: none; }
+  .composer.read-only .mobile-read-only-notice {
+    display: block;
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .composer .quick-note summary span { display: none; }
+  .composer .quick-note[open] {
+    max-height: 30dvh;
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 760px) {
+  .conversation-content > .composer {
+    min-height: 0;
+    max-height: min(40dvh, max(96px, calc(100dvh - 350px)));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (max-width: 760px) {
+  .conversation-content > .messages { min-height: 0; }
+}

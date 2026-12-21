@@ -1,0 +1,59 @@
+.cabinet-global-head .cabinet-tab {
+  --cabinet-control-gap: 6px;
+  --cabinet-action-size: 28px;
+  align-items: center;
+  column-gap: var(--cabinet-control-gap);
+}
+
+.cabinet-tab .cabinet-tab-button {
+  align-items: center;
+  column-gap: var(--cabinet-control-gap);
+}
+
+.cabinet-tab .cabinet-tab-button > span {
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.cabinet-global-head .cabinet-tab .cabinet-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding-inline: 6px;
+  line-height: 1;
+}
+
+.cabinet-global-head .cabinet-tab :is(.cabinet-new-window, .cabinet-tab-close) {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: var(--cabinet-action-size);
+  height: var(--cabinet-action-size);
+  flex: 0 0 var(--cabinet-action-size);
+  margin: 0;
+  padding: 0;
+}
+
+.cabinet-tab .cabinet-tab-close {
+  position: relative;
+  font-size: 0;
+}
+
+.cabinet-tab .cabinet-tab-close::before,
+.cabinet-tab .cabinet-tab-close::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.cabinet-tab .cabinet-tab-close::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}

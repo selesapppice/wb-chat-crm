@@ -1,0 +1,376 @@
+/* Shared action feedback. Keep borders and padding in the original layout.
+   Inset outlines also work for zero-border controls in scrolling menus. */
+:root {
+  --action-surface: #f7f5ff;
+  --action-hover: #f2edff;
+  --action-selected: #e9e1ff;
+  --action-ink: #592cc5;
+  --action-stroke: #9675ed;
+  --action-focus: #6941da;
+}
+
+:root:is([data-theme="dark"], [data-theme="dota"], [data-theme="elden"]),
+:root[data-theme="berry"] .rail {
+  --action-surface: #252239;
+  --action-hover: #393153;
+  --action-selected: #48386b;
+  --action-ink: #e0d2ff;
+  --action-stroke: #a68ae8;
+  --action-focus: #ceb8ff;
+}
+
+html .app-shell > .rail,
+html #settingsModal .settings-nav {
+  background: var(--action-surface) !important;
+}
+
+/* Only actionable controls. Never recolour message content or a warning. */
+html body :is(button, input[type="button"], input[type="submit"], [role="button"], [role="tab"],
+    .rail-button, .rail-nav > a, .button-link, .report-export-button, .tabs a, summary):not(
+    :disabled, [disabled], .disabled, [aria-disabled="true"], [aria-disabled="true"] *,
+    .danger, .warning, .error, .danger *, .warning *, .error *, [role="alert"] *,
+    .draft-delete, .rd-reject *, .messages *, .bubble *, .chat-card
+  ) {
+  &:is(:hover, :focus-visible),
+  &:is(.rail-button, .rail-nav > *, .settings-nav > *, .tabs > *, [role="tab"]):is(
+      .active, [aria-current="page"], [aria-selected="true"], [aria-pressed="true"]
+    ) {
+    background: var(--action-hover) !important;
+    color: var(--action-ink) !important;
+    border-color: transparent !important;
+    border-radius: 11px !important;
+    box-shadow: none !important;
+  }
+
+  &:is(.rail-button, .rail-nav > *, .settings-nav > *, .tabs > *, [role="tab"]):is(
+      .active, [aria-current="page"], [aria-selected="true"], [aria-pressed="true"]
+    ) {
+    background: var(--action-selected) !important;
+  }
+
+  &:hover {
+    outline: 1px solid var(--action-stroke) !important;
+    outline-offset: -1px !important;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--action-focus) !important;
+    outline-offset: -2px !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :is(button, [role="button"], [role="tab"], summary, a):focus-visible {
+    outline-color: Highlight !important;
+  }
+}
+
+:root[data-theme="berry"] .rail {
+  --action-surface:#252644; --action-ink:#fff;
+  --action-selected:#4d3e7e; --action-hover:#494975;
+}
+/* Highlight the active cabinet as a whole; keep its pop-out and close controls distinct. */
+html body .cabinet-tabs .cabinet-tab.active:not(:hover):not(:focus-within) [role="tab"][aria-selected="true"] {
+  background:transparent!important; color:var(--action-ink)!important;
+}
+
+/* Match action labels to the two view buttons in Questions. */
+:root {
+  --crm-ui-font: "Segoe UI", Inter, Arial, sans-serif;
+  --crm-action-size: 14px;
+}
+html body, html body .app-shell,
+html body :is(.rail, .topbar, h1, h2, h3, h4, button, input, select, textarea, summary, .button-link, .tabs a) {
+  font-family: var(--crm-ui-font);
+}
+html body :is(.analytics-tabs, .an-tabs, .report-view-tabs, .drawer-tabs, .settings-nav, .tabs) > :is(button,a),
+html body :is(.button-link, .report-export-button, .review-open, .question-open, .buttons > button),
+#mainContent :is(.review-modes, .report-view-tabs) > button,
+#analyticsNavigation .an-tabs > button,
+#orderDrawer .drawer-tabs > button,
+#settingsModal .settings-nav > button {
+  font-family: var(--crm-ui-font);
+  font-weight: 700;
+  font-size: var(--crm-action-size);
+  line-height: 1.4;
+}
+@media (max-width: 355px) {
+  #mainContent {--crm-action-size: 12px;}
+}
+
+
+/* Standalone staff and operations screens share the workspace margins. */
+body:has(#usersList, .ops-top) {--admin-edge: clamp(12px, 1.15vw, 22px);}
+body:has(#usersList) :is(.bar, main) {width: calc(100% - 2 * var(--admin-edge));}
+body:has(#usersList) .bar {min-height:54px}
+body:has(#usersList) .back {margin:16px 0}
+body:has(#usersList) .toolbar {padding:14px 16px}
+body:has(#usersList) :is(#securitySection, .heading) {margin-bottom:14px}
+body > .ops-top {min-height:54px; padding: 7px var(--admin-edge);}
+body:has(.ops-top) main {width:100%; padding:16px var(--admin-edge) 24px;}
+@media (min-width:1500px) {
+  #usersList .user .identity, #activity :is(th,td) {font-size:15px;}
+  :is(.staff-heading,.ops-title) h1 {font-size:clamp(26px,1.65vw,30px)}
+}
+
+/* Light only. Standalone administration and sign-in use the default light palette. */
+html:is([data-theme="light"], :not([data-theme])) {
+  --bg: #fcfcff;
+  background-color: var(--bg);
+  --soft: #f6f7fd;
+  --line: #e6e8f4;
+  --line-strong: #d7d9ec;
+  --shadow: 0 12px 32px rgb(52 43 108 / 8%);
+  --primary: #6b5ab1;
+  --primary-dark: #564598;
+  --primary-2: #9283cf;
+  --accent: var(--primary);
+  --ws-accent: var(--primary-dark);
+  --action-surface: #f8f6ff;
+  --action-hover: #f0ebff;
+  --action-selected: #e8e1fe;
+  --action-ink: #574792;
+  --action-stroke: #c3b9eb;
+  --action-focus: #715bb5;
+  --violet-soft: var(--action-selected);
+  --light: var(--action-hover);
+  --ws-active: var(--action-selected);
+  accent-color: var(--primary);
+
+  & .brand-mark, & .ops-brand i, & [data-saved-unread],
+  & .cabinet-global-head .cabinet-tab.active .cabinet-tab-count {
+    color: #fff;
+    background: var(--primary);
+  }
+  & .cabinet-global-head .cabinet-tab:not(.active) .cabinet-tab-count,
+  & .tabs a[aria-current="page"] {
+    color: var(--action-ink);
+    background: var(--action-hover);
+    border-color: var(--action-stroke);
+  }
+  & :is(.search,.select, #authForm input):focus {
+    border-color: var(--action-focus);
+    box-shadow: 0 0 0 3px var(--action-hover);
+    outline-color: var(--action-focus);
+  }
+  & input:is([type="checkbox"],[type="radio"]) {accent-color: var(--primary)}
+  & :is(.report-apply,.report-export-button,.negative-reasons-actions button,.negative-threshold button,
+    .rd-panel .rd-submit,#questionTemplates form button,.draft-confirm button,
+    #authForm button[type="submit"],#noAccessLogout,#anCabinetMenu [type="submit"]):not(.danger,.warning) {
+    background-color: var(--primary);
+    border-color: var(--primary);
+    color: white;
+  }
+  & :is(.report-operation-controls button,.report-operation-links summary,.report-new,
+      .load-more-chats,.older-messages,.conversation-actions #orderButton,.draft-actions .draft-send) {
+    background-color: var(--action-surface);
+    border-color: var(--action-stroke);
+    color: var(--action-ink);
+  }
+  & :is(.feedback-filter-toggle,.report-clear,.an-drill,.fg-sku-button,.review-product-row[aria-pressed=true] strong) {
+    color: var(--action-ink);
+  }
+  & .feedback-filter-toggle {background: var(--action-surface); border-color: #e1dcf6;}
+  & .review-product-row[aria-pressed=true] {background:var(--action-selected);border-color:var(--action-stroke)}
+  & .quick-ai-panel input {accent-color:var(--primary)}
+}
+[data-theme-choice="light"] {--chip:#6b5ab1; --tint:#e8e1fe}
+
+/* Preserve type hierarchy and leave room around actions, even on a short card. */
+html[data-theme="light"] {
+  & #content :is(.card, .review-card, .return-card, .report-card, .finance-card),
+  & :is(.settings-dialog,.dialog-card,.modal-card) {
+    border-radius: 18px;
+    box-shadow: 0 3px 14px rgb(55 47 108 / 3.5%);
+  }
+  & #content :is(.question-message, .reply-editor, .negative-reasons, .return-warning),
+  & #mainContent :is(.search, .select, .draft-label textarea, .question-open, .button-link),
+  & :is(.draft-actions,.an-actions,.settings-actions,.conversation-actions) > button {
+    border-radius: 13px;
+  }
+  & #content .question-thread {gap: 12px; margin-block: 14px}
+  & #content .question-thread .question-copy {background: #f5f7fe;}
+  & #content .question-thread .question-answer {background: #f7f5ff;}
+  & #content .question-message > p {line-height: 1.55; max-width: 77ch;}
+  & #content :is(.review-text,.return-comment) {line-height: 1.55; margin-block: 12px;}
+  & #content :is(.review-card,.return-card) .draft-actions {gap:10px;}
+  & .fg-kpis > div {border-radius: 14px;}
+  & .chat-summary-item {border-radius: 14px;}
+  & #content .fg-kpis {gap: 8px; margin-block: 12px;}
+  & #content .fg-kpis > div {
+    display:flex; flex-flow:row wrap; gap:5px 12px; align-items:center;
+    justify-content:space-between; padding:10px 14px; background:#f6f7fe;
+    border:0;
+  }
+  & #content .fg-kpis > div span {font-weight:550; flex:1 1 124px;}
+  & #content .fg-kpis > div strong {font-size:clamp(18px,1.3vw,23px);}
+}
+@media (prefers-reduced-motion:no-preference) {
+  html[data-theme="light"] :where(.app-shell, .settings-dialog, main, dialog)
+    :where(button, .button-link, summary, .select, .search, .tabs a) {
+    transition:background-color .17s ease, color .16s ease, border-color .17s ease, box-shadow .18s ease;
+  }
+}
+
+/* A single inside focus edge works even when a disclosure clips its contents.
+   The chat editor already has a frame around both the text and the actions. */
+html body textarea,
+html body .composer-box {
+  --field-edge:var(--ws-border, var(--line-strong, #daddea));
+  --field-active:color-mix(in srgb, var(--action-focus) 82%, var(--field-edge));
+  box-sizing:border-box;
+  min-width:0;
+  max-width:100%;
+  border-radius:13px;
+}
+html body textarea:not(.composer-box textarea) {
+  padding:12px 15px;
+  border:1px solid var(--field-edge);
+  line-height:1.55;
+  font-size:15px;
+  font-weight:400;
+  font-family:inherit;
+  resize:vertical;
+}
+html body #mainContent .draft-label textarea {
+  width:100%;
+  min-height:112px;
+  font-size:clamp(15px, .92vw, 17px);
+  font-weight:400;
+  border-radius:14px;
+}
+html body textarea::placeholder {
+  color:color-mix(in srgb, currentColor 58%, var(--ws-surface,var(--surface,#fff)));
+  font-weight:400; opacity:1;
+}
+html body textarea:disabled {cursor:not-allowed;}
+html body .composer-box textarea:focus {outline:0;box-shadow:none;}
+html body :is(textarea:not(.composer-box textarea),.composer-box):is(:hover):not(:disabled,:focus-within) {
+  border-color:color-mix(in srgb,var(--field-edge) 62%,var(--action-focus));
+}
+html body :is(#mainContent,#settingsModal,#reportModal,.backdrop,dialog,form,.app-shell,main,body)
+  :is(textarea:not(.composer-box textarea):focus, .composer-box:focus-within),
+html body textarea:not(.composer-box textarea):focus {
+  outline:0 !important;
+  border-color:var(--field-active) !important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--field-active) 62%,transparent) !important;
+}
+html body textarea:is([aria-invalid="true"],:user-invalid) {--field-active:#bd4259; border-color:var(--field-active);}
+/* Keep the star bright. Numerals and warning labels have a darker ink on yellow. */
+html:is([data-theme="light"], :not([data-theme])) {
+  --rating-gold:#ffc516;
+  --caution-ink:#795c00;
+  --caution-bg:#fff5be;
+  --caution-border:#f3df86;
+  --orange:var(--caution-ink);
+  & body .stars, & body .rating-star {
+    color:var(--rating-gold);
+    text-shadow:0 .6px 0 #d9a008;
+  }
+  & body :is(.pult-star, .fg-stars-row, .feedback-bar) > span:first-child,
+  & body :is(.fg-stars p strong, #drawerReviewRating, #caseSummaryRating) {
+    color:var(--caution-ink); font-weight:650;
+  }
+  & body :is(.app-shell .cabinet-global-head .topbar .mode-pill.read-only,
+      .mode-pill.read-only, .tag.orange, .tag.yellow, .account-status.partial,
+      .product-api-state.warning, .pill[data-tone="warn"], .pult-partial,
+      .report-conflict,.draft-warning,.ai-readonly-note,.hint.warning,
+      .an-ratings [data-rating-warning], .an-coverage [data-an-queue-note],
+      .source-status:is([data-status="partial"],[data-status="running"],
+        [data-status="syncing"],[data-status="stale"],[data-status="unbound"])) {
+    color:var(--caution-ink);
+    background-color:var(--caution-bg);
+    border-color:var(--caution-border);
+  }
+  & body :is(.tag.orange,.tag.yellow,.hint.warning) {border-radius:8px; padding:3px 8px;}
+  & #content :is(.review-rating, .question-message-head .review-row-actions) > .tag:not(.green, .answered, .error, .danger) {
+    background-color:#f0f2f6;
+    color:#505869;
+    border-color:transparent;
+    border-radius:8px;
+    padding:3px 8px;
+  }
+}
+#settingsModal :is(.settings-nav button, details > summary) {
+  user-select:none;
+  -webkit-user-select:none;
+}
+#settingsModal .settings-content details:is(.api-token-card,.ai-history) {
+  --fold-pad:14px;
+  padding:0 var(--fold-pad);
+  min-width:0;
+  border-radius:14px;
+  background:var(--surface);
+}
+#settingsModal .settings-content details:is(.api-token-card,.ai-history)[open] {padding-bottom:var(--fold-pad);}
+#settingsModal .settings-content details > summary {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:46px;
+  box-sizing:border-box;
+  padding:11px 15px;
+  margin:0;
+  border-radius:12px;
+  list-style:none;
+  cursor:pointer;
+  color:var(--text);
+  font-weight:650;
+  font-size:14px;
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
+#settingsModal .settings-content details:is(.api-token-card,.ai-history) > summary {
+  margin-inline:calc(-1 * var(--fold-pad));
+}
+#settingsModal .settings-content details[open] > summary {
+  background:var(--action-surface); color:var(--action-ink); margin-bottom:12px;
+}
+#settingsModal .settings-content details.adspower-profile[open] > summary {margin-inline:-12px;}
+#settingsModal summary::marker {content:"";}
+#settingsModal summary::-webkit-details-marker {display:none;}
+#settingsModal .settings-content details > summary::after {
+  content:"";
+  margin:0 3px 3px auto;
+  box-sizing:border-box;
+  width:9px;
+  height:9px;
+  flex:0 0 9px;
+  border:solid currentColor;
+  border-width:0 1.8px 1.8px 0;
+  transform:rotate(45deg);
+  opacity:.8;
+}
+#settingsModal .settings-content details[open] > summary::after {transform:translateY(3px) rotate(225deg);}
+#settingsModal .settings-content details > summary:hover:not(:focus-visible) {
+  outline:0 !important;
+  background:var(--action-hover) !important;
+  border-radius:12px !important;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #settingsModal .settings-content details > summary::after {transition:transform .18s ease;}
+  #settingsModal .settings-content details > summary,
+  html body textarea, html body .composer-box {
+    transition:background-color .16s ease, color .16s ease, border-color .16s ease, box-shadow .16s ease;
+  }
+}
+@media (forced-colors:active) {
+  html body :is(#mainContent,#settingsModal,#reportModal,.backdrop,dialog,form,.app-shell,main,body)
+    :is(textarea:not(.composer-box textarea):focus,.composer-box:focus-within),
+  html body textarea:not(.composer-box textarea):focus {
+    outline:2px solid Highlight !important; outline-offset:-2px;
+  }
+}
+@media (max-width:640px) {
+  html body textarea:not(.composer-box textarea), html body #mainContent .draft-label textarea {font-size:16px; padding:10px 12px;}
+}
+
+@media (forced-colors:none) {
+  html[data-theme="light"] ::highlight(crm-rating) {
+    color: #ffc516;
+    text-shadow: 0 .6px 0 #d9a008;
+  }
+  html[data-theme="light"] .fg-table.fg-result tbody td:is(:nth-child(4),:nth-child(8)):not([colspan]) {
+    color:var(--caution-ink); font-weight:650;
+  }
+}

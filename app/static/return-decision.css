@@ -1,0 +1,21 @@
+.rd-panel { display: grid; gap: .75rem; padding: 18px; border: 1px solid var(--ws-border, #e6e2ed); border-radius: 14px; background: var(--ws-surface, #fff); color: var(--ws-text, #242132); min-width: 0; }
+.rd-panel h3, .rd-panel p { margin: 0; }
+.rd-status, .rd-number { color: var(--ws-text, #696477); font-size: .9rem; }
+.rd-status:empty { display: none; }
+.rd-options { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; }
+.rd-panel button, .rd-panel select, .rd-panel textarea { font: inherit; }
+.rd-panel button, .rd-panel select { border-radius: 9px; padding: 9px 13px; cursor: pointer; min-height: 38px; border: 1px solid var(--ws-border, #ddd7eb); }
+.rd-approve, .rd-secondary, .rd-reject select { background: var(--ws-surface, var(--surface, #fff)); color: var(--ws-text, var(--text, #433653)); }
+.rd-panel .rd-approve[aria-pressed=true] { border-color: #7852ce; color:var(--ws-accent, #5836ad); background: var(--ws-surface, #f3edfe); }
+.rd-panel .rd-submit { background: #6640bf; color: #fff; border-color: #6640bf; font-weight: 600; }
+.rd-panel button:disabled, .rd-panel select:disabled { opacity: .65; cursor: default; }
+.rd-panel label { display: grid; gap: 5px; font-size: .9rem; font-weight: 550; min-width: 0; }
+.rd-panel select, .rd-panel textarea { box-sizing: border-box; max-width: 100%; }
+.rd-panel textarea { width: 100%; padding: 9px; border: 1px solid var(--ws-border, #d6cfdf); border-radius: 8px; resize: vertical; }
+.rd-confirm { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--ws-border, #e9e5ee); }
+.rd-number, .rd-selected { overflow-wrap: anywhere; }
+.rd-secondary { justify-self: start; }
+.rd-panel :focus-visible, .rd-claim-picker select:focus-visible { outline: 2px solid #8058d7; outline-offset: 2px; }
+.rd-claim-picker { display: grid; gap: 7px; color: var(--ws-text, #4a4355); font-weight: 600; }
+.rd-claim-picker select { width: 100%; min-width: 0; border: 1px solid var(--ws-border, #d6cfdf); border-radius: 8px; background: var(--ws-surface, var(--surface, #fff)); color: var(--ws-text, var(--text, #433653)); padding: 8px; font: inherit; }
+.rd-open { display: inline-flex; color:var(--ws-accent, #6034bd); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
