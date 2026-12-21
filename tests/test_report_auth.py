@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import main as main_module
@@ -12,13 +12,13 @@ from app.database import Base
 from app.models import Account, Chat, ManagerReport, ManagerReportRevision
 
 
-def test_author_manager_legacy_and_excel_permissions(monkeypatch):
+def test_author_manager_legacy_and_excel_permissions(monkeypatch, owner_step_ready):
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
     sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     with sessions() as db:
-        db.add(Account(id="zhelezoglo", name="Железогло", token_env="Z", enabled=True))
-        db.add(Account(id="darashina", name="Дарашина", token_env="D", enabled=True))
+        db.add(Account(id="zhelezoglo", name="Тестовый", token_env="Z", enabled=True))
+        db.add(Account(id="darashina", name="Демо", token_env="D", enabled=True))
         for chat_id in (1, 2, 3):
             db.add(Chat(id=chat_id, account_id="zhelezoglo", wb_chat_id=f"z-{chat_id}", article="123"))
         db.commit()
@@ -54,7 +54,7 @@ def test_author_manager_legacy_and_excel_permissions(monkeypatch):
         for path in (chat_url, card_url):
             assert worker.get(path, params={"account_id": "darashina"}).status_code == 404
             summary = worker.get(path, params={"account_id": "zhelezoglo"}).json()["report_summary"]
-            assert summary == {"id": None, "status": "missing", "can_create": True, "can_edit": False,
+            assert summary == {"id": None, "status": "missing", "can_view": True, "can_create": True, "can_edit": False,
                                "follow_up": {"pending": False, "message_id": None, "received_at": None}}
         with sessions() as db:
             assert db.scalars(select(ManagerReport)).all() == []
@@ -72,13 +72,16 @@ def test_author_manager_legacy_and_excel_permissions(monkeypatch):
             path = f"/api/chats/{chat_id}"
             detail = client.get(path).json()["report_summary"]
             assert client.get(path + "/case-card", params={"account_id": "zhelezoglo"}).json()["report_summary"] == detail
+            if not editable:
+                assert detail["status"] == "restricted" and detail["can_view"] is False
+                continue
             assert detail["id"] == (boss_report_id if chat_id == 1 else own_report_id)
             assert detail["status"] == "draft" and detail["can_edit"] is editable and not detail["can_create"]
         with sessions() as db:
             created_revision = account_data_revision(db, "zhelezoglo")
             assert created_revision != initial_revision
             assert account_data_revision(db, "darashina") == other_revision
-        assert worker.get(f"/api/reports/{boss_report_id}?account_id=zhelezoglo").json()["can_edit"] is False
+        assert worker.get(f"/api/reports/{boss_report_id}?account_id=zhelezoglo").status_code == 404
         assert worker.get(f"/api/reports/{own_report_id}?account_id=zhelezoglo").json()["can_edit"] is True
 
         # Changing a display field cannot make the employee the author of another report.
@@ -119,7 +122,7 @@ def test_author_manager_legacy_and_excel_permissions(monkeypatch):
                                  employee_name="Старый отчёт"))
             db.commit()
             legacy_id = db.scalar(select(ManagerReport.id).where(ManagerReport.chat_id == 3))
-        assert worker.get(f"/api/reports/{legacy_id}?account_id=zhelezoglo").json()["can_edit"] is False
+        assert worker.get(f"/api/reports/{legacy_id}?account_id=zhelezoglo").status_code == 404
         assert worker.patch(f"/api/reports/{legacy_id}", json={
             "account_id": "zhelezoglo", "comment": "legacy",
         }).status_code == 403

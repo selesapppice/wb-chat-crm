@@ -28,7 +28,7 @@ def test_source_panel_is_readable_and_never_retries_passive_f12():
         "can_retry": can_retry,
     }
     payload = {"accounts": [{
-        "id": "zhelezoglo", "name": "Железогло", "token_configured": True,
+        "id": "zhelezoglo", "name": "Тестовый", "token_configured": True,
         "sid_confirmed": True, "sources": [
             source("feedbacks", "error", True),
             source("returns", "success", False),
@@ -90,7 +90,7 @@ def test_source_panel_is_readable_and_never_retries_passive_f12():
             assert "31 из 100 дней" in page.locator(".source-history").inner_text()
             assert "28.02.2024" in page.locator(".source-history").inner_text()
             payload["accounts"].append({
-                "id": "darashina", "name": "Дарашина", "token_configured": True, "sid_confirmed": True,
+                "id": "darashina", "name": "Демо", "token_configured": True, "sid_confirmed": True,
                 "sources": [dict(source("adspower_f12", "passive", False), heartbeat_status="online",
                                  heartbeat_label="Мост на связи", last_heartbeat_at=now, last_data_at=None,
                                  last_result_count=0)],

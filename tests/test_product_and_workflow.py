@@ -86,7 +86,7 @@ def make_test_database():
     Base.metadata.create_all(engine)
     test_session = sessionmaker(bind=engine, expire_on_commit=False)
     with test_session() as session:
-        account = Account(id="pobeda", name="ИП Победа С. С.", token_env="WB_TOKEN_POBEDA")
+        account = Account(id="pobeda", name="ИП Учебный В. В.", token_env="WB_TOKEN_POBEDA")
         session.add(account)
         session.flush()
         chat = Chat(
@@ -212,8 +212,19 @@ def test_chat_list_filters_by_unread_without_exposing_legacy_status():
     assert "workflow_status" not in payload["chats"][0]
 
 
-def test_home_exposes_build_version_and_disables_cache():
-    response = TestClient(main_module.app).get("/")
+def test_home_exposes_build_version_and_disables_cache(monkeypatch, sign_in_pilot):
+    sessions, _ = make_test_database()
+    monkeypatch.setattr(main_module, "auth_session_factory", sessions)
+
+    def home_db():
+        with sessions() as db:
+            yield db
+
+    monkeypatch.setitem(main_module.app.dependency_overrides, main_module.get_db, home_db)
+    client = TestClient(main_module.app)
+    assert 'class="version-pill"' not in client.get("/").text
+    sign_in_pilot(client, sessions, "owner")
+    response = client.get("/")
 
     assert response.status_code == 200
     assert "v0.5.0" in response.text

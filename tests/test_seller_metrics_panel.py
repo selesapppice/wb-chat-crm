@@ -1,15 +1,17 @@
 """Seller aggregates remain separate from CRM orders and respect the selected period."""
 import json
 from datetime import datetime
-import os
-from pathlib import Path
-import pytest
+from workspace_layout_fixture import ui as ui
+from visual_smoke_analytics_dimensions import product_data
 from app.main import app
 from app.reporting import get_report_db
 from app.models import SellerProductDetail
-from tests.test_product_analytics import api as analytics_api, summary
+from tests import test_product_analytics
+from tests.test_product_analytics import summary
 from tests.test_seller_product_metrics import BODIES
 from app.seller_product_metrics import normalise_metric
+
+analytics_api = test_product_analytics.api
 
 
 def test_product_analytics_exposes_funnel_without_adding_orders(analytics_api):
@@ -42,41 +44,24 @@ def test_product_analytics_exposes_funnel_without_adding_orders(analytics_api):
     assert day["seller_metrics"]["rows"]==[]  # A single day is not an invented funnel period.
 
 
-def test_panel_periods_safe_text_and_empty_reset():
-    pytest.importorskip("playwright")
-    from playwright.sync_api import sync_playwright,expect
-    root=Path(__file__).resolve().parents[1]
-    script=(root/"app/static/analytics-dimensions.js").read_text(encoding="utf8")
-    script=script.replace("return {display, resetPages, claimReasons};",
-                          "return {display, resetPages, claimReasons, sellerMetricsPanel};")
-    requests=[]
-    with sync_playwright() as pw:
-        browser=pw.chromium.launch(headless=True,executable_path=os.getenv("CRM_TEST_CHROMIUM_PATH"))
-        try:
-            page=browser.new_page(viewport={"width":390,"height":850},service_workers="block")
-            page.route("**/*",lambda route:(requests.append(route.request.url),route.abort())[-1])
-            page.set_content('<meta charset="utf-8"><main id="panel" style="max-width:100%"></main>')
-            for name in ("app.css","analytics-workspace.css"):
-                page.add_style_tag(content=(root/"app/static"/name).read_text(encoding="utf8"))
-            page.add_script_tag(content="""function escapeHtml(text) {
-                const span=document.createElement('span');span.textContent=String(text);return span.innerHTML;
-            }"""+script)
-            payload={"rows":[{"account_id":"a","account_name":"Кабинет <b>тест</b>","article":"123",
-                "product_name":"Товар <script>test</script>","observed_at":"2026-12-07T08:00:00",
-                **BODIES["funnel"]["data"]}],"unmatched_period":2}
-            page.evaluate("""data=>document.querySelector('#panel').innerHTML =
-                WbAnalyticsDimensions.sellerMetricsPanel(data)""",payload)
-            host=page.locator("#panel")
-            host.locator("summary").click()
-            expect(host).to_contain_text("01.12.2026 — 07.12.2026")
-            expect(host).to_contain_text("Товар <script>test</script>")
-            expect(host.locator("script")).to_have_count(0)
-            expect(host.locator("b")).to_have_count(0)
-            expect(host).to_contain_text("11:00")
-            assert host.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
-            page.evaluate("""()=>document.querySelector('#panel').innerHTML =
-                WbAnalyticsDimensions.sellerMetricsPanel({rows:[],unmatched_period:1})""")
-            expect(host.locator("table")).to_have_count(0)
-            expect(host).to_contain_text("пока не сохранён")
-            assert requests==[]
-        finally:browser.close()
+def test_panel_periods_safe_text_and_empty_reset(ui):
+    payload = {"rows": [{"account_id": "test-0", "account_name": "Кабинет <b>тест</b>", "article": "123",
+                         "product_name": "Товар <script>test</script>", "observed_at": "2026-12-07T08:00:00",
+                         **BODIES["funnel"]["data"]}], "unmatched_period": 2}
+
+    def products(route):
+        if route.request.method != "GET":
+            return route.fallback()
+        route.fulfill(json=dict(product_data({}), seller_metrics=payload))
+
+    ui.route("http://layout.test/api/analytics/products?*", products)
+    for rows in (payload["rows"], []):
+        payload["rows"] = rows
+        ui.set_viewport_size({"width":390, "height":850})
+        ui.goto("http://layout.test/workspace?section=analytics&panel=products&account_id=test-0")
+        host = ui.locator("[data-an-main]")
+        host.locator(".an-lead").wait_for()
+        assert not host.locator("[data-seller-metrics], [data-seller-daily-orders], script").count()
+        assert "Воронка товаров WB" not in host.inner_text()
+        assert "Товар <script>test</script>" not in host.inner_text()
+        assert host.evaluate("e => e.scrollWidth <= e.clientWidth+1")

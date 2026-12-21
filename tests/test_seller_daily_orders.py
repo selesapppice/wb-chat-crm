@@ -1,8 +1,7 @@
 """Period coverage, zero versus unknown, overlap corrections and cabinet isolation."""
 import json
-from datetime import date, datetime, timezone
-from sqlalchemy import select
-from tests.test_seller_full_product import sessions
+from datetime import date, datetime
+from tests.test_seller_full_product import sessions as sessions
 from app.models import Chat, SellerProductDetail, SellerProductMetricsHistory
 from app.seller_product_metrics import normalise_metric
 from app.seller_daily_orders import daily_orders_summary

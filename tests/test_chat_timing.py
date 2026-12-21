@@ -14,6 +14,7 @@ from app import main, secret_store, services, workspace_modules
 from app.chat_delivery import delivery_stats, record_committed
 from app.config import Settings
 from app.database import Base
+from read_cabinet_fixture import bind_fixture, fixture_token_for
 from app.models import Account, Chat, Message, SyncState, utcnow
 from app.negative_feedback import get_negative_db
 from app.reporting import get_report_db
@@ -48,7 +49,8 @@ def test_same_timestamp_reaches_open_chat_and_sources(tmp_path, monkeypatch, sig
     Base.metadata.create_all(engine)
     sessions = sessionmaker(engine, autoflush=False, expire_on_commit=False)
     with sessions.begin() as db:
-        db.add(Account(id=ACCOUNT, name="Железогло · тест", token_env="TEST"))
+        bind_fixture(db, ACCOUNT)
+        db.add(Account(id=ACCOUNT, name="Тестовый · тест", token_env="TEST"))
         db.add(Chat(id=1, account_id=ACCOUNT, wb_chat_id="a", buyer_name="Тест", updated_at=utcnow()))
         db.add(SyncState(account_id=ACCOUNT, source="chat_snapshot", status="success", last_sync_at=utcnow()))
         db.add(Message(id=1, account_id=ACCOUNT, chat_id=1, wb_event_id="old", sender="buyer", text="Старт"))
@@ -68,7 +70,7 @@ def test_same_timestamp_reaches_open_chat_and_sources(tmp_path, monkeypatch, sig
             return EventPage(events, str(int(cursor or 0) + 1))
 
     settings = Settings(_env_file=None, database_url=url, active_accounts=ACCOUNT, app_mode="live",
-                        wb_token_zhelezoglo="synthetic", backup_enabled=False, enable_internal_wb_capture=False)
+                        wb_token_zhelezoglo=fixture_token_for(ACCOUNT), backup_enabled=False, enable_internal_wb_capture=False)
     for dep in (main.get_db, workspace_modules.get_workspace_db, get_negative_db, get_report_db):
         monkeypatch.setitem(main.app.dependency_overrides, dep, database)
     monkeypatch.setattr(main, "settings", settings)

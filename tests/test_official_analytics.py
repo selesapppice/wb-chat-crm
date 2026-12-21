@@ -31,8 +31,8 @@ def test_official_analytics_are_scoped_and_cached():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
     with Session(engine) as db:
-        db.add_all([Account(id="zhelezoglo", name="Железогло", token_env="Z", enabled=True),
-                    Account(id="darashina", name="Дарашина", token_env="D", enabled=True)])
+        db.add_all([Account(id="zhelezoglo", name="Тестовый", token_env="Z", enabled=True),
+                    Account(id="darashina", name="Демо", token_env="D", enabled=True)])
         db.commit()
         client = FakeClient()
         settings = Settings(_env_file=None)

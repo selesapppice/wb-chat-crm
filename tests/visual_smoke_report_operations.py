@@ -92,7 +92,7 @@ def main() -> None:
     engine = create_engine(f"sqlite:///{DATABASE.as_posix()}")
     Base.metadata.create_all(engine)
     with Session(engine) as db:
-        db.add(Account(id="zhelezoglo", name="Железогло", token_env="WB_TOKEN_ZHELEZOGLO", enabled=True))
+        db.add(Account(id="zhelezoglo", name="Тестовый", token_env="WB_TOKEN_ZHELEZOGLO", enabled=True))
         db.flush()
         db.add(Chat(id=1, account_id="zhelezoglo", wb_chat_id="z-1", buyer_name="Тест", product="Тестовый товар", is_demo=False))
         db.commit()
@@ -108,9 +108,9 @@ def main() -> None:
             try:
                 with urlopen(f"http://127.0.0.1:{PORT}/api/health", timeout=1):
                     break
-            except Exception:
+            except Exception as exc:
                 if process.poll() is not None:
-                    raise RuntimeError("Локальный тестовый сайт завершился до запуска")
+                    raise RuntimeError("Локальный тестовый сайт завершился до запуска") from exc
                 time.sleep(0.25)
         else:
             raise RuntimeError("Локальный тестовый сайт не запустился")

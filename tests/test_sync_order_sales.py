@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import json
 from datetime import datetime, timedelta, timezone
@@ -9,7 +10,9 @@ from sqlalchemy.orm import sessionmaker
 
 from app import database, sales_report, services
 from app.config import Settings
+from app.finance_sales_schedule import SOURCE, refresh_once
 from app.models import Account, InternalWbAccountBinding
+from app.source_status import source_panel
 from tools import sync_order_sales as cli
 
 
@@ -17,8 +20,8 @@ SID = "00000000-0000-0000-0000-000000000123"
 START, END = "2026-11-02", "2026-11-08"
 
 
-def token(sid=SID, acc=2):
-    data = json.dumps({"sid": sid, "exp": 4102444800, "acc": acc}).encode()
+def token(sid=SID, acc=3):
+    data = json.dumps({"sid": sid, "exp": 4102444800, "acc": acc, "t": False, "for": "self"}).encode()
     return "test." + base64.urlsafe_b64encode(data).decode().rstrip("=") + ".private"
 
 
@@ -34,6 +37,10 @@ def pilot(tmp_path, monkeypatch):
         db.add(Account(id=cli.ACCOUNT, token_env="UNUSED", name="Тест"))
         db.add(InternalWbAccountBinding(account_id=cli.ACCOUNT, supplier_id=SID))
     fake = SimpleNamespace(settings=cfg, pages=[], calls=[], saved=[], headers={}, now=datetime(2026, 12, 7, tzinfo=timezone.utc))
+    from app import wb_rate_limits
+    fake.unverified_tier = wb_rate_limits.wb_quota_tier
+    # The provider is intercepted below; only this fixture gets an independent synthetic confirmation.
+    monkeypatch.setattr(wb_rate_limits, "wb_quota_tier", lambda value: "personal" if value == token() else fake.unverified_tier(value))
 
     class Client:
         def __init__(self, *, trust_env, follow_redirects, timeout):
@@ -95,10 +102,57 @@ def test_only_local_read_only_pilot(pilot, attr, value):
     assert not pilot.calls
 
 
+def test_server_schedule_requires_opt_in_and_keeps_cli_read_only(pilot):
+    settings = pilot.settings
+    settings.public_origin = "https://crm.example.com"
+    settings.require_existing_database = True
+    settings.finance_sales_auto_refresh = True
+    settings.allow_send_messages = True
+    settings.allow_review_answers = True
+    settings.allow_question_answers = True
+    settings.allow_return_actions = True
+    pilot.now += timedelta(hours=8)
+    pilot.pages = [(204, None)]
+
+    def run():
+        return asyncio.run(refresh_once(database.SessionLocal, settings, clock=lambda: pilot.now))
+
+    assert run() == "disabled"
+    assert not pilot.calls
+    settings.finance_sales_server_refresh = True
+    assert cli.sync(START, END)["status"] == "local_read_only_pilot_required"
+    assert run() == "next_window"
+    assert len(pilot.calls) == 1
+    assert pilot.calls[0][1]["rrdId"] == 0
+
+    settings.finance_sales_server_refresh = False
+    with database.SessionLocal() as db:
+        panel = source_panel(db, settings, manager=True, now=pilot.now)
+    finance = next(s for s in panel["accounts"][0]["sources"] if s["id"] == SOURCE)
+    assert finance["status"] == "idle"
+    assert finance["result_label"] == "Обновление выключено"
+    assert finance["last_attempt_at"] is not None
+
+
+@pytest.mark.parametrize("attr,value", [
+    ("require_existing_database", False), ("host", "0.0.0.0"),
+    ("active_accounts", "zhelezoglo,darashina"), ("database_url", "sqlite://///server/share/file.db"),
+    ("database_url", "sqlite:///file:remote.db?uri=true"), ("database_url", "sqlite:///:memory:"),
+])
+def test_server_schedule_refuses_unsafe_configuration(pilot, attr, value):
+    settings = pilot.settings
+    settings.public_origin = "https://crm.example.com"
+    settings.require_existing_database = True
+    settings.finance_sales_auto_refresh = settings.finance_sales_server_refresh = True
+    setattr(settings, attr, value)
+    assert cli.sync(START, END, scheduled=True)["status"] == "finance_schedule_disabled"
+    assert not pilot.calls
+
+
 @pytest.mark.parametrize("credential", [token(acc=1), token(sid=SID[:-1]+"4"), "", "bad-token"])
 def test_invalid_scope_and_basic_token_never_sent(pilot, monkeypatch, credential):
     monkeypatch.setattr(services, "account_token", lambda *_: credential)
-    assert cli.sync(START, END)["status"] in {"unconfirmed_token", "basic_token_requires_12_hours", "import_failed"}
+    assert cli.sync(START, END)["status"] in {"unconfirmed_token", "unconfirmed_token_quota", "test_token_rejected"}
     assert not pilot.calls
 
 
@@ -148,3 +202,13 @@ def test_wb_rate_limit_header_is_observed(pilot):
     pilot.pages = [(429, {})]
     result = cli.sync(START, END)
     assert datetime.fromisoformat(result["retry_at"]) == pilot.now + timedelta(hours=2)
+
+
+@pytest.mark.parametrize("credential", [token(), token(acc=2), token(acc=1)])
+def test_finance_import_never_trusts_token_claims_for_quota(pilot, monkeypatch, credential):
+    from app import wb_rate_limits
+    monkeypatch.setattr(wb_rate_limits, "wb_quota_tier", pilot.unverified_tier)
+    monkeypatch.setattr(services, "account_token", lambda *_: credential)
+    result = cli.sync(START, END)
+    assert result["status"] in {"unconfirmed_token_quota", "test_token_rejected"}
+    assert not pilot.calls

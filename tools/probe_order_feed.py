@@ -1,4 +1,4 @@
-"""Read only metadata of the order-feed Fetch response in Железогло."""
+"""Read only metadata of the order-feed Fetch response in pilot."""
 
 import asyncio
 import json

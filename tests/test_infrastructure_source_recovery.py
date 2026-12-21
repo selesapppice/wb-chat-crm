@@ -11,21 +11,26 @@ from app import case_services, infrastructure, main, workspace_modules
 from app.config import Settings
 from app.database import Base
 from app.models import Account, InfrastructureIncident
+from read_cabinet_fixture import bind_fixture, fixture_token_for
 from app.reporting import get_report_db
 
 
 def test_saved_reviews_remain_readable_through_outage_and_single_recovery(tmp_path, monkeypatch, sign_in_pilot):
+    # Synthetic provider with independently verified paging capability; not JWT inference.
+    monkeypatch.setattr("app.wb_case_client.wb_quota_tier", lambda _: "personal")
     database_url = f"sqlite:///{tmp_path / 'recovery.db'}"
     engine = create_engine(database_url, connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
-    tokens = {"zhelezoglo": "local-test-z", "darashina": "local-test-d"}
+    tokens = {key: fixture_token_for(key) for key in ("zhelezoglo", "darashina")}
     settings = Settings(_env_file=None, database_url=database_url, app_mode="live",
                         active_accounts="zhelezoglo,darashina", wb_token_zhelezoglo=tokens["zhelezoglo"],
                         wb_token_darashina=tokens["darashina"], wb_feedbacks_api_base_url="https://wb.invalid",
                         backup_enabled=False, backup_directory=str(tmp_path / "backups"), enable_internal_wb_capture=False)
     with factory.begin() as db:
         db.add_all([Account(id=key, name=key, token_env="TEST") for key in tokens])
+        for key in tokens:
+            bind_fixture(db,key)
 
     def database():
         with factory() as db:

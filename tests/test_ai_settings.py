@@ -9,14 +9,14 @@ from app.database import Base
 from app.models import Account
 
 
-def test_ai_settings_two_users_cabinets_global_stop_and_audit(tmp_path, monkeypatch):
+def test_ai_settings_two_users_cabinets_global_stop_and_audit(tmp_path, monkeypatch, owner_step_ready):
     engine = create_engine(f"sqlite:///{tmp_path / 'ai.db'}", connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
     sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     with sessions() as db:
         db.add_all([
-            Account(id="zhelezoglo", name="Железогло", token_env="A", enabled=True),
-            Account(id="darashina", name="Дарашина", token_env="B", enabled=True),
+            Account(id="zhelezoglo", name="Тестовый", token_env="A", enabled=True),
+            Account(id="darashina", name="Демо", token_env="B", enabled=True),
         ])
         db.commit()
     monkeypatch.setattr(main_module, "auth_session_factory", sessions)
@@ -59,18 +59,31 @@ def test_ai_settings_two_users_cabinets_global_stop_and_audit(tmp_path, monkeypa
         assert len(ready["history"]) == 4
         assert ready["history"][0]["actor_name"] == "Руководитель"
         assert ready["history"][0]["actor_user_id"] == 1
-        assert change(worker, "account", "all", True, "darashina")["accounts"][0]["id"]
-        stopped = change(worker, "global", "all", False)
+        # Shared AI settings are owner administration: neither an employee nor another manager may change them.
+        deputy = TestClient(main_module.app, base_url="http://127.0.0.1:8810")
+        assert boss.post("/api/auth/users", json={"login": "deputy", "display_name": "Заместитель",
+                                                  "password": "long-deputy-password", "role": "manager"}).status_code == 201
+        assert deputy.post("/api/auth/login", json={"login": "deputy", "password": "long-deputy-password"}).status_code == 200
+        for client in (worker, deputy):
+            view = client.get("/api/ai-settings")
+            assert view.status_code == 200 and view.json()["editable"] is False and view.json()["signed_in"] is True
+            assert client.patch("/api/ai-settings", json={"scope": "account", "account_id": "darashina",
+                                                           "agent": "all", "enabled": True}).status_code == 403
+            assert client.patch("/api/ai-settings/unavailable", json={"scope": "global", "agent": "complaints",
+                                                                       "mode": "pause"}).status_code == 403
+        assert boss.get("/api/ai-settings").json()["editable"] is True
+        assert change(boss, "account", "all", True, "darashina")["accounts"][0]["id"]
+        stopped = change(boss, "global", "all", False)
         z = next(account for account in stopped["accounts"] if account["id"] == "zhelezoglo")
         assert z["enabled"]["all"] is True
         assert z["effective_by_settings"]["complaints"] is False
-        assert stopped["history"][0]["actor_name"] == "Сотрудник"
-        assert stopped["history"][0]["actor_user_id"] == 2
-        assert len(change(worker, "global", "all", False)["history"]) == 6
-        assert worker.patch("/api/ai-settings", json={"scope": "account", "account_id": "wrong",
-                                                       "agent": "all", "enabled": True}).status_code == 404
-        assert worker.patch("/api/ai-settings", json={"scope": "global", "agent": "all", "enabled": True},
-                            headers={"Origin": "https://bad.example"}).status_code == 403
+        assert stopped["history"][0]["actor_name"] == "Руководитель"
+        assert stopped["history"][0]["actor_user_id"] == 1
+        assert len(change(boss, "global", "all", False)["history"]) == 6
+        assert boss.patch("/api/ai-settings", json={"scope": "account", "account_id": "wrong",
+                                                     "agent": "all", "enabled": True}).status_code == 404
+        assert boss.patch("/api/ai-settings", json={"scope": "global", "agent": "all", "enabled": True},
+                          headers={"Origin": "https://bad.example"}).status_code == 403
     finally:
         main_module.app.dependency_overrides.pop(main_module.get_db, None)
         main_module.app.dependency_overrides.pop(ai_settings.get_ai_db, None)

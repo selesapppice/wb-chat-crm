@@ -1,6 +1,5 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-import json
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session

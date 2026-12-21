@@ -3,6 +3,7 @@
 import asyncio
 import json
 from datetime import timedelta
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -22,8 +23,8 @@ def _database():
     Base.metadata.create_all(engine)
     with Session(engine) as db:
         db.add_all([
-            Account(id="zhelezoglo", name="Железогло", token_env="Z", enabled=True),
-            Account(id="darashina", name="Дарашина", token_env="D", enabled=True),
+            Account(id="zhelezoglo", name="Тестовый", token_env="Z", enabled=True),
+            Account(id="darashina", name="Демо", token_env="D", enabled=True),
         ])
         db.flush()
         db.add_all([
@@ -215,6 +216,10 @@ def test_catalog_http_request_uses_full_export_filter_and_safe_429_backoff(monke
     url = "https://content-api.wildberries.ru/content/v2/get/cards/list"
     requests = []
     waits = []
+    now = [1000.0]
+    monkeypatch.setattr("app.wb_rate_limits.time", SimpleNamespace(time=lambda: now[0]))
+    monkeypatch.setattr("app.wb_rate_limits._quota_path", None)
+    monkeypatch.setattr("app.wb_rate_limits._memory", {})
 
     class FakeHttpClient:
         async def request(self, method, request_url, **kwargs):
@@ -226,6 +231,7 @@ def test_catalog_http_request_uses_full_export_filter_and_safe_429_backoff(monke
 
     async def fake_sleep(seconds):
         waits.append(seconds)
+        now[0] += seconds
 
     monkeypatch.setattr("app.wb_product_client.asyncio.sleep", fake_sleep)
     client = WBProductClient("dummy", "https://content-api.wildberries.ru",
@@ -238,10 +244,12 @@ def test_catalog_http_request_uses_full_export_filter_and_safe_429_backoff(monke
     assert body == {"sort": {"ascending": True}, "filter": {"withPhoto": -1},
                     "cursor": {"limit": 100, "updatedAt": "2026-12-01T10:00:00Z", "nmID": 42}}
     assert any(wait >= 2 for wait in waits)
-    assert any(0.7 <= wait <= 0.9 for wait in waits)
+    assert len(requests) == 2
 
 
 def test_catalog_http_error_does_not_include_response_body(monkeypatch):
+    monkeypatch.setattr("app.wb_rate_limits._quota_path", None)
+    monkeypatch.setattr("app.wb_rate_limits._memory", {})
     class FakeHttpClient:
         async def request(self, method, request_url, **_kwargs):
             return httpx.Response(403, text="private WB response payload",
@@ -254,3 +262,74 @@ def test_catalog_http_error_does_not_include_response_body(monkeypatch):
         asyncio.run(client.get_cards_page())
     assert "WB API 403" in str(error.value)
     assert "private WB response payload" not in str(error.value)
+
+
+@pytest.mark.parametrize("tier,price_interval", [("personal", 0.61), ("service", 0.61), ("basic", 900.05), ("unknown", 900.05)])
+def test_price_intervals_with_independent_proof(monkeypatch, tier, price_interval):
+    slots = []
+    async def reserve(_token, group, interval):
+        slots.append((group, interval))
+    monkeypatch.setattr("app.wb_product_client.acquire_wb_slot", reserve)
+    monkeypatch.setattr("app.wb_product_client.wb_quota_tier", lambda _: tier)
+    client = WBProductClient("fixture", "https://content.invalid", "https://prices.invalid")
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, json={}))) as transport:
+            client._client = transport
+            await client.get_price(42)
+            await client.get_card(42)
+    asyncio.run(check())
+    assert slots == [("prices", price_interval), ("content_cards", 0.76)]
+
+
+def test_verified_price_cooldown_survives_new_client(monkeypatch):
+    monkeypatch.setattr("app.wb_rate_limits._quota_path", None)
+    monkeypatch.setattr("app.wb_rate_limits._memory", {})
+    monkeypatch.setattr("app.wb_product_client.wb_quota_tier", lambda _: "personal")
+    hits = []
+    def throttled(request):
+        hits.append(request.url.path)
+        return httpx.Response(429, headers={"X-Ratelimit-Retry": "120"})
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(throttled)) as transport:
+            for attempt in range(2):
+                client = WBProductClient("fixture", "https://content.invalid", "https://prices.invalid")
+                client._client = transport
+                with pytest.raises(WBAPIError, match="120"):
+                    await client.get_price(42)
+    asyncio.run(check())
+    assert hits == ["/api/v2/list/goods/filter"]
+
+
+@pytest.mark.parametrize("tier,price_interval", [("personal", 900.05), ("service", 900.05), ("basic", 900.05), ("unknown", 900.05)])
+def test_prices_and_catalogue_reserve_the_documented_quota(monkeypatch, tier, price_interval):
+    from read_cabinet_fixture import synthetic_token
+    slots = []
+    async def reserve(_token, group, interval):
+        slots.append((group, interval))
+    monkeypatch.setattr("app.wb_product_client.acquire_wb_slot", reserve)
+    client = WBProductClient(synthetic_token(tier), "https://content.invalid", "https://prices.invalid")
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, json={}))) as transport:
+            client._client = transport
+            await client.get_price(42)
+            await client.get_card(42)
+    asyncio.run(check())
+    assert slots == [("prices", price_interval), ("content_cards", 0.76)]
+
+
+def test_price_cooldown_survives_new_client_without_retrying_wb(monkeypatch):
+    monkeypatch.setattr("app.wb_rate_limits._quota_path", None)
+    monkeypatch.setattr("app.wb_rate_limits._memory", {})
+    hits = []
+    def throttled(request):
+        hits.append(request.url.path)
+        return httpx.Response(429, headers={"X-Ratelimit-Retry": "1200"})
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(throttled)) as transport:
+            for attempt in range(2):
+                client = WBProductClient("fixture", "https://content.invalid", "https://prices.invalid")
+                client._client = transport
+                with pytest.raises(WBAPIError, match="1200"):
+                    await client.get_price(42)
+    asyncio.run(check())
+    assert hits == ["/api/v2/list/goods/filter"]

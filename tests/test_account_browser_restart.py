@@ -15,7 +15,7 @@ from app.config import Settings
 from app.database import Base
 from app.models import Account, Chat, ChatSendReceipt, ManagerReport, ManagerReportOperation, ManagerReportRevision, Message, User
 from app.reporting import get_report_db
-from app.user_auth import hash_password
+from app.user_auth import AUTH_COOKIE, hash_password
 from app.workspace_modules import get_workspace_db
 
 
@@ -31,7 +31,6 @@ def test_two_cabinets_restore_after_browser_is_closed(tmp_path, monkeypatch, two
     first, second = "zhelezoglo", "darashina"
     labels = {first: "Первый", second: "Второй"}
     chosen = {first: 12, second: 22}
-    panels = {first: "review", second: "return"}
     drawer_tabs = {first: "photo", second: "review"}
     salt, hashed = hash_password("local-test-password")
     with sessions.begin() as db:
@@ -42,7 +41,7 @@ def test_two_cabinets_restore_after_browser_is_closed(tmp_path, monkeypatch, two
             for number in (1, 2):
                 db.add(Chat(account_id=account, id=index * 10 + number, wb_chat_id=f"shared-{number}",
                             buyer_name=f"{label} диалог {number}", is_demo=True))
-        db.add(ManagerReport(id=9, account_id=first, chat_id=12, employee_name="Другой сотрудник", comment="Сохранённый отчёт"))
+        db.add(ManagerReport(id=9, account_id=first, chat_id=12, author_user_id=1, employee_name="Сотрудник", comment="Сохранённый отчёт"))
     def database():
         with sessions() as db:
             yield db
@@ -70,6 +69,9 @@ def test_two_cabinets_restore_after_browser_is_closed(tmp_path, monkeypatch, two
                                   content=req.post_data_buffer, follow_redirects=False)
         headers = dict(response.headers)
         headers.pop("content-length", None)
+        if url.path == "/api/auth/login" and response.status_code == 200:
+            headers["set-cookie"] = next(value for value in response.headers.get_list("set-cookie")
+                                         if value.startswith(AUTH_COOKIE + "="))
         if pause["new_report"] and req.method == "POST" and url.path.endswith("/reports"):
             held.append((route, response.status_code, headers, response.content))
             return
@@ -96,8 +98,7 @@ def test_two_cabinets_restore_after_browser_is_closed(tmp_path, monkeypatch, two
         page.locator(f'[data-chat-id="{number}"]').click()
         expect(page.locator("#buyerName")).to_have_text(f"{label} диалог 2")
         page.locator("#messageInput").fill(f"Черновик {label}")
-        page.locator(f'[data-case-tab="{panels[account]}"]').click()
-        page.locator("#caseSummaryOpen").click()
+        page.locator("#orderButton").click()
         page.locator(f'[data-order-tab="{drawer_tabs[account]}"]').click()
         expect(page.locator("#orderDrawer")).to_be_visible()
 
@@ -108,7 +109,6 @@ def test_two_cabinets_restore_after_browser_is_closed(tmp_path, monkeypatch, two
         expect(page.locator("#buyerName")).to_have_text(f"{label} диалог 2")
         expect(page.locator(f'[data-chat-id="{number}"]')).to_have_class(re.compile(r"\bactive\b"))
         expect(page.locator("#messageInput")).to_have_value(f"Черновик {label}")
-        expect(page.locator(f'[data-case-tab="{panels[account]}"]')).to_have_attribute("aria-selected", "true")
         expect(page.locator("#orderDrawer")).to_be_visible()
         expect(page.locator("#orderSubtitle")).to_contain_text(f"{label} диалог 2")
         expect(page.locator(f'[data-order-panel="{drawer_tabs[account]}"]')).to_be_visible()
@@ -120,7 +120,11 @@ def test_two_cabinets_restore_after_browser_is_closed(tmp_path, monkeypatch, two
                 a = open_page(context, "/login")
                 a.locator("#login").fill("worker")
                 a.locator("#password").fill("local-test-password")
-                a.locator("#authForm button").click()
+                with a.expect_response(lambda response: response.url.endswith("/api/auth/login")) as login:
+                    a.locator("#authForm button").click()
+                assert login.value.ok, login.value.text()
+                a.wait_for_url(origin + "/")
+                assert not errors, errors
                 a.locator(f'[data-account-tab="{first}"]').click()
                 b = open_page(context)
                 expect(b.locator("#buyerName")).to_be_visible()
@@ -149,8 +153,10 @@ def test_two_cabinets_restore_after_browser_is_closed(tmp_path, monkeypatch, two
                 expect(page.locator("#orderDrawer")).to_be_hidden()
                 page.locator(f'[data-close-cabinet="{first}"]').click()
                 expect(page.locator("[data-account-tab]")).to_have_count(1)
-                page.locator("#openCabinetButton").click()
-                page.locator(f'[data-open-cabinet="{first}"]').click()
+                page.locator(".cabinet-picker-trigger").click()
+                page.locator(f'#cabinetChoice input[value="{first}"]').check()
+                page.locator('#cabinetChoice button[type="submit"]').click()
+                page.locator(f'[data-account-tab="{first}"]').click()
                 verify_state(page, first)
                 page.evaluate("openChat(11)")
                 expect(page.locator("#buyerName")).to_have_text("Первый диалог 1")
@@ -161,7 +167,7 @@ def test_two_cabinets_restore_after_browser_is_closed(tmp_path, monkeypatch, two
                 page.reload()
                 expect(page.locator("#buyerName")).to_have_text("Первый диалог 2")
                 expect(page.locator("#orderDrawer")).to_be_hidden()
-                page.locator("#caseSummaryOpen").click()
+                page.locator("#orderButton").click()
                 expect(page.locator("#orderDrawer")).to_be_visible()
                 page.locator("#orderDrawer").click(position={"x": 4, "y": 4})
                 page.reload()
@@ -182,7 +188,7 @@ def test_two_cabinets_restore_after_browser_is_closed(tmp_path, monkeypatch, two
                     assert db.scalar(select(func.count()).select_from(ChatSendReceipt)) == 0
                 assert not unexpected and not errors
                 # A restored local PK may now belong to another WB chat.
-                page.locator("#caseSummaryOpen").click()
+                page.locator("#orderButton").click()
                 expect(page.locator("#orderDrawer")).to_be_visible()
                 with sessions.begin() as db:
                     db.get(Chat, chosen[first]).wb_chat_id = "reassigned"
@@ -193,7 +199,8 @@ def test_two_cabinets_restore_after_browser_is_closed(tmp_path, monkeypatch, two
                 expect(page.locator("#reportForm")).to_be_visible()
                 expect(page.locator('#reportForm [name="comment"]')).to_have_value("Сохранённый отчёт")
                 page.evaluate(await_switch, second)
-                expect(page.locator("#chatConsultantHint")).to_have_text("Ожидает подключения")
+                expect(page.locator("#chatConsultantHint")).to_have_text("Подготовить черновик")
+                expect(page.locator("#chatConsultantHint")).to_be_hidden()
                 page.get_by_role("button", name="Консультант", exact=True).click()
                 expect(page.locator("#askProductTitle")).to_have_text("Консультант")
                 page.locator("#aiArticle").fill("12345")
@@ -215,7 +222,7 @@ def test_two_cabinets_restore_after_browser_is_closed(tmp_path, monkeypatch, two
                 page.evaluate("account => switchAccount(account, false)", first)
                 expect(page.locator("#reportForm")).to_be_visible()
                 expect(page.locator('#reportForm [name="comment"]')).to_have_value("Сохранённый отчёт")
-                expect(page.locator('#reportForm [name="comment"]')).to_be_disabled()
+                expect(page.locator('#reportForm [name="comment"]')).to_be_enabled()
                 assert not writes, writes
                 with sessions() as db:
                     assert db.scalar(select(func.count()).select_from(ManagerReport)) == 1
@@ -249,7 +256,7 @@ def test_two_cabinets_restore_after_browser_is_closed(tmp_path, monkeypatch, two
                 route.fulfill(status=status, headers=headers, body=content)
                 page.wait_for_timeout(200)
                 expect(page.locator('#reportForm [name="comment"]')).to_have_value("Сохранённый отчёт")
-                expect(page.locator('#reportForm [name="comment"]')).to_be_disabled()
+                expect(page.locator('#reportForm [name="comment"]')).to_be_enabled()
                 assert writes == [("POST", "/api/chats/22/reports")]
                 assert not errors and not unexpected
             finally:

@@ -77,7 +77,7 @@ def test_token_endpoint_is_local_only_and_never_echoes_value(monkeypatch):
     )
     Base.metadata.create_all(engine)
     with Session(engine) as db:
-        db.add(Account(id="zhelezoglo", name="Железогло", token_env="WB_TOKEN_ZHELEZOGLO", enabled=True))
+        db.add(Account(id="zhelezoglo", name="Тестовый", token_env="WB_TOKEN_ZHELEZOGLO", enabled=True))
         db.add(InternalWbAccountBinding(account_id="zhelezoglo", supplier_id=supplier_id))
         db.add(SyncState(account_id="zhelezoglo", source="catalog", status="unavailable",
                          last_sync_at=utcnow(), last_error="WB API 403",

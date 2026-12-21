@@ -94,6 +94,8 @@ def test_chat_report_indicator_follow_up_conflict_and_permissions(tmp_path, monk
             expect = pw.expect
             status, modal = page.locator("#chatReportStatus"), page.locator("#reportModal")
             expect(status).to_have_text("Отчёт заполнен")
+            expect(status).to_be_visible()
+            assert status.evaluate("e => !!e.closest('.buyer-line')")
             page.locator("#reportButton").click()
             comment = page.locator('#reportForm [name=comment]')
             comment.fill("До повторного обращения")
@@ -103,6 +105,7 @@ def test_chat_report_indicator_follow_up_conflict_and_permissions(tmp_path, monk
             page.locator('[data-close="reportModal"]').click()
             incoming(first, 1, 10)
             expect(status).to_have_text("Повторное обращение", timeout=10000)
+            expect(status).to_be_visible()
             expect(modal).to_be_hidden()
             page.locator("#reportButton").click()
             form = page.locator("#reportForm")
@@ -125,6 +128,8 @@ def test_chat_report_indicator_follow_up_conflict_and_permissions(tmp_path, monk
             page.get_by_role("button", name="Завершить повторную обработку").click()
             expect(page.locator("#reportFollowUp")).to_be_hidden()
             expect(status).to_have_text("Отчёт заполнен")
+            expect(status).to_be_visible()
+            assert status.evaluate("e => !!e.closest('.buyer-line')")
             assert writes == [("POST", "/api/reports/1/follow-up/complete")]
             with factory() as db:
                 report = db.get(ManagerReport, 1)
@@ -160,12 +165,10 @@ def test_chat_report_indicator_follow_up_conflict_and_permissions(tmp_path, monk
             page.locator('[data-close="reportModal"]').click()
             incoming(second, 2, 20)
             page.locator('[data-account-tab="darashina"]').click()
-            expect(status).to_have_text("Повторное обращение")
+            expect(status).to_have_text("Отчёт другого сотрудника")
             expect(modal).to_be_hidden()
-            page.locator("#reportButton").click()
-            expect(comment).to_be_disabled()
-            expect(page.locator("#reportFollowUp")).to_be_visible()
-            expect(page.locator("#finishFollowUp")).to_be_hidden()
+            expect(page.locator("#reportButton")).to_be_disabled()
+            assert client.get("/api/reports/2?account_id=darashina").status_code == 404
             assert not errors
             browser.close()
     finally:

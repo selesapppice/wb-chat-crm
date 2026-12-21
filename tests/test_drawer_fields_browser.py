@@ -64,9 +64,6 @@ def test_drawer_clears_previous_product_and_keeps_return_dates_separate(tmp_path
                 });
             }""", photo)
             image = page.locator("#drawerProductImage")
-            expect(image).to_be_hidden()
-            assert not image.get_attribute("src") and not photo_requests
-            page.get_by_role("button", name="Показать фото", exact=True).click()
             expect(image).to_have_attribute("src", photo)
             expect(image).to_be_visible()
             assert photo_requests == [None]

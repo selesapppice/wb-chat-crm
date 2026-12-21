@@ -6,11 +6,11 @@ from zipfile import ZipFile
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base
-from app.main import app
+from app.main import app, get_db
 from app.models import Account, Chat, ManagerReport, ManagerReportOperation, ManagerReportRevision
 from app.report_export import get_export_db
 from app.report_operations import backfill_report_history
@@ -22,8 +22,8 @@ def _client():
     Base.metadata.create_all(engine)
     with Session(engine) as db:
         db.add_all([
-            Account(id="zhelezoglo", name="Железогло", token_env="Z", enabled=True),
-            Account(id="darashina", name="Дарашина", token_env="D", enabled=True),
+            Account(id="zhelezoglo", name="Тестовый", token_env="Z", enabled=True),
+            Account(id="darashina", name="Демо", token_env="D", enabled=True),
         ])
         db.add(Chat(id=1, account_id="zhelezoglo", wb_chat_id="z-1", article="123", product="Блендер"))
         db.commit()
@@ -85,7 +85,7 @@ def test_two_actual_operations_retry_correction_void_and_account_scope():
         _close(engine)
 
 
-def test_actual_product_expenses_match_analytics_and_period_without_adding_returns():
+def test_actual_product_expenses_match_analytics_and_period_without_adding_returns(monkeypatch, sign_in_pilot):
     engine, client = _client()
     app.dependency_overrides[get_export_db] = app.dependency_overrides[get_report_db]
     account = {"account_id": "zhelezoglo"}
@@ -122,6 +122,11 @@ def test_actual_product_expenses_match_analytics_and_period_without_adding_retur
         assert product["operation_count"] == 3 and product["reported_returns"] == 0
         period = client.get("/api/report-period", params={**matching, "period": "custom", "article": "123"}).json()
         assert period["totals"]["operations"] == 3 and period["totals"]["amount_kopecks"] == total
+        assert client.get("/api/report-export.xlsx", params=matching).status_code == 401
+        sessions = sessionmaker(engine)
+        monkeypatch.setattr("app.main.auth_session_factory", sessions)
+        monkeypatch.setitem(app.dependency_overrides, get_db, app.dependency_overrides[get_report_db])
+        sign_in_pilot(client, sessions, "owner")
         export = client.get("/api/report-export.xlsx", params=matching)
         export.raise_for_status()
         with ZipFile(BytesIO(export.content)) as archive:

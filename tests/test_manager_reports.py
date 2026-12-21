@@ -2,23 +2,24 @@ from datetime import datetime, timezone
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.main import app
+from app.main import app, get_db
 from app.database import Base
 from app.models import Account, Chat, ManagerReport, ReturnSnapshot, ReviewSnapshot
 from app.reporting import get_report_db
 
 
-def test_report_autosave_is_scoped_and_listed_without_phone(two_synthetic_accounts, monkeypatch):
+def test_report_autosave_is_scoped_and_listed_without_phone(two_synthetic_accounts, monkeypatch, sign_in_pilot):
     monkeypatch.setattr("app.reporting.utcnow", lambda: datetime(2026, 12, 8, 9, tzinfo=timezone.utc))
+    monkeypatch.setattr("app.report_operations.utcnow", lambda: datetime(2026, 12, 8, 9, tzinfo=timezone.utc))
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
     with Session(engine) as db:
         db.add_all([
-            Account(id="zhelezoglo", name="Железогло", token_env="Z", enabled=True),
-            Account(id="darashina", name="Дарашина", token_env="D", enabled=True),
+            Account(id="zhelezoglo", name="Тестовый", token_env="Z", enabled=True),
+            Account(id="darashina", name="Демо", token_env="D", enabled=True),
         ])
         db.flush()
         db.add_all([
@@ -62,6 +63,12 @@ def test_report_autosave_is_scoped_and_listed_without_phone(two_synthetic_accoun
         assert saved.json()["amount_kopecks"] == 150000
         assert saved.json()["product_name"] == "Блендер обновлён"
         assert client.get(f"/api/reports/{report_id}?account_id=darashina").status_code == 404
+        # Keep the original authorless entry; only the owner may open the history.
+        assert client.get("/api/reports?account_id=zhelezoglo").status_code == 401
+        sessions = sessionmaker(engine)
+        monkeypatch.setattr("app.main.auth_session_factory", sessions)
+        monkeypatch.setitem(app.dependency_overrides, get_db, test_db)
+        sign_in_pilot(client, sessions, "owner")
         listed = client.get("/api/reports?account_id=zhelezoglo&status=complete").json()["reports"]
         assert len(listed) == 1 and listed[0]["id"] == report_id
         assert len(client.get("/api/reports?account_id=zhelezoglo&employee=Мария").json()["reports"]) == 1

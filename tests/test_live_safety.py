@@ -7,7 +7,7 @@ import httpx
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import main as main_module
@@ -123,7 +123,7 @@ def test_live_message_endpoint_returns_403_before_wb_call(monkeypatch, sign_in_p
     Base.metadata.create_all(engine)
     test_session = sessionmaker(bind=engine, expire_on_commit=False)
     with test_session() as session:
-        account = Account(id="zhelezoglo", name="ИП Железогло М. В.", token_env="WB_TOKEN_ZHELEZOGLO")
+        account = Account(id="zhelezoglo", name="ИП Тестовый Б. Б.", token_env="WB_TOKEN_ZHELEZOGLO")
         session.add(account)
         session.flush()
         chat = Chat(account_id=account.id, wb_chat_id="real-chat", buyer_name="Покупатель", is_demo=False)

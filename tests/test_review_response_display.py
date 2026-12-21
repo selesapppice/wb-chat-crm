@@ -58,6 +58,9 @@ def inject_wb(monkeypatch, before, after):
     calls = []
 
     class Fake:
+        def verify_case_quota(self, account_id, settings, kind):
+            assert (account_id, kind) == (ACCOUNT, "review")
+
         async def __aenter__(self):
             return self
 

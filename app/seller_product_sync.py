@@ -1,4 +1,4 @@
-"""Read only the two Seller tables observed in the Железогло product and price screens."""
+"""Read only the two Seller tables observed in the pilot product and price screens."""
 import asyncio
 from datetime import datetime, timezone
 

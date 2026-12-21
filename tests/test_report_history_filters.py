@@ -8,10 +8,10 @@ from zipfile import ZipFile
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.database import Base
-from app.main import app
+from app.main import app, get_db
 from app.models import (Account, Chat, ManagerReport, ManagerReportOperation,
                         NegativeReviewClassification, OrderSnapshot, ReturnSnapshot,
                         ReviewSnapshot)
@@ -37,7 +37,14 @@ def _sheet_ids(payload: bytes, sheet_number: int) -> set[int]:
     return result
 
 
-def test_report_history_filters_pages_and_export_match(tmp_path):
+def _sign_in_owner(client, engine, monkeypatch, sign_in_pilot):
+    sessions = sessionmaker(engine)
+    monkeypatch.setattr("app.main.auth_session_factory", sessions)
+    monkeypatch.setitem(app.dependency_overrides, get_db, app.dependency_overrides[get_report_db])
+    sign_in_pilot(client, sessions, "owner")
+
+
+def test_report_history_filters_pages_and_export_match(tmp_path, monkeypatch, sign_in_pilot):
     engine = create_engine(f"sqlite:///{tmp_path / 'history.db'}", connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
     # Each row changes one predicate of the combined query. 8 belongs to the
@@ -50,14 +57,14 @@ def test_report_history_filters_pages_and_export_match(tmp_path):
         (4, "zhelezoglo", "101", "Кухня", "defect", "deleted", "Анна", "Ольга Соколова", 4),
         (5, "zhelezoglo", "101", "Кухня", "defect", "deleted", "Мария", "Татьяна", 4),
         (6, "zhelezoglo", "101", "Кухня", "defect", "deleted", "Мария", "Ольга Петрова", 4),
-        (7, "zhelezoglo", "101", "Кухня", "defect", "deleted", "Мария", "Ольга Смирнова", 5),
+        (7, "zhelezoglo", "101", "Кухня", "defect", "deleted", "Мария", "Ольга Пример", 5),
         (8, "darashina", "101", "Кухня", "defect", "deleted", "Мария", "Ольга Другая", 4),
         (9, "zhelezoglo", "101", "Электроника", "defect", "deleted", "Мария", "Ольга Светлова", 4),
     ]
     with Session(engine) as db:
         db.add_all([
-            Account(id="zhelezoglo", name="Железогло", token_env="TEST_Z"),
-            Account(id="darashina", name="Дарашина", token_env="TEST_D"),
+            Account(id="zhelezoglo", name="Тестовый", token_env="TEST_Z"),
+            Account(id="darashina", name="Демо", token_env="TEST_D"),
         ])
         for rid, cabinet, article, category, reason, result, employee, buyer, day in rows:
             feedback_id = f"review-{rid}"
@@ -105,6 +112,7 @@ def test_report_history_filters_pages_and_export_match(tmp_path):
     app.dependency_overrides[get_export_db] = test_db
     client = TestClient(app, base_url="http://127.0.0.1:8810")
     try:
+        _sign_in_owner(client, engine, monkeypatch, sign_in_pilot)
         def ids(**params):
             response = client.get("/api/reports", params={"account_id": "zhelezoglo", **params})
             assert response.status_code == 200, response.text
@@ -153,13 +161,13 @@ def test_report_history_filters_pages_and_export_match(tmp_path):
         engine.dispose()
 
 
-def test_large_history_and_exact_return_or_secondary_reason(tmp_path, two_synthetic_accounts):
+def test_large_history_and_exact_return_or_secondary_reason(tmp_path, two_synthetic_accounts, monkeypatch, sign_in_pilot):
     engine = create_engine(f"sqlite:///{tmp_path / 'large-history.db'}", connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
     with Session(engine) as db:
         db.add_all([
-            Account(id="zhelezoglo", name="Железогло", token_env="TEST_Z"),
-            Account(id="darashina", name="Дарашина", token_env="TEST_D"),
+            Account(id="zhelezoglo", name="Тестовый", token_env="TEST_Z"),
+            Account(id="darashina", name="Демо", token_env="TEST_D"),
         ])
         for rid in range(1, 307):
             cabinet = "darashina" if rid == 306 else "zhelezoglo"
@@ -196,6 +204,7 @@ def test_large_history_and_exact_return_or_secondary_reason(tmp_path, two_synthe
     app.dependency_overrides[get_export_db] = test_db
     client = TestClient(app, base_url="http://127.0.0.1:8810")
     try:
+        _sign_in_owner(client, engine, monkeypatch, sign_in_pilot)
         page1 = client.get("/api/reports", params={"account_id": "zhelezoglo", "page": 1,
                                                     "page_size": 300}).json()
         page2 = client.get("/api/reports", params={"account_id": "zhelezoglo", "page": 2,

@@ -21,12 +21,12 @@ SCOPE = {"account_id": ACCOUNT}
 
 
 @pytest.fixture
-def pilot(monkeypatch, tmp_path):
+def pilot(monkeypatch, tmp_path, owner_step_ready):
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
     sessions = sessionmaker(engine, autoflush=False, expire_on_commit=False)
     with sessions.begin() as db:
-        db.add(Account(id=ACCOUNT, name="Железогло · тест", token_env="TEST", enabled=True))
+        db.add(Account(id=ACCOUNT, name="Тестовый · тест", token_env="TEST", enabled=True))
         db.add_all(Chat(id=n, account_id=ACCOUNT, wb_chat_id=f"chat-{n}", is_demo=n == 3)
                    for n in (1, 2, 3))
 
@@ -85,13 +85,26 @@ def _reply(sessions, uid, *, chat=1, receipt_chat=None, receipt_actor=None,
                                    message_id=message.id if linked else None, status=receipt))
 
 
-def _check_access(client, rid, allowed):
+def _check_access(client, rid, allowed, *, owner=False):
+    history = client.get("/api/reports", params=SCOPE)
+    if owner:
+        assert history.status_code == 200
+        assert next(row for row in history.json()["reports"] if row["id"] == rid)["can_edit"] is allowed
+    else:
+        assert history.status_code == 403
+    if not allowed:
+        for path in ("/api/chats/1", "/api/chats/1/case-card"):
+            summary = client.get(path, params=SCOPE).json()["report_summary"]
+            assert summary["id"] is None and summary["can_view"] is False
+        assert not client.get("/api/chats/1/reports", params=SCOPE).json()["reports"]
+        assert client.get(f"/api/reports/{rid}", params=SCOPE).status_code == 404
+        assert client.post("/api/chats/1/reports", json=SCOPE).status_code == 404
+        return
     for path in ("/api/chats/1", "/api/chats/1/case-card"):
         summary = client.get(path, params=SCOPE).json()["report_summary"]
         assert summary["id"] == rid and summary["can_edit"] is allowed
-    for path in ("/api/chats/1/reports", "/api/reports"):
-        reports = client.get(path, params=SCOPE).json()["reports"]
-        assert next(row for row in reports if row["id"] == rid)["can_edit"] is allowed
+    reports = client.get("/api/chats/1/reports", params=SCOPE).json()["reports"]
+    assert next(row for row in reports if row["id"] == rid)["can_edit"] is allowed
     assert client.get(f"/api/reports/{rid}", params=SCOPE).json()["can_edit"] is allowed
     existing = client.post("/api/chats/1/reports", json=SCOPE).json()
     assert existing["id"] == rid and existing["can_edit"] is allowed
@@ -220,7 +233,7 @@ def test_confirmed_reply_grants_latest_employee_without_changing_author(pilot):
     _reply(sessions, users["first"])
     _check_access(first, rid, True)
     _check_access(author, rid, True)
-    _check_access(boss, rid, True)
+    _check_access(boss, rid, True, owner=True)
     assert first.patch(path, json={**SCOPE, "comment": "Первая правка"}).status_code == 200
     assert first.patch(op, json={**SCOPE, "amount_kopecks": 2000}).status_code == 200
     assert first.post(path + "/follow-up/complete", json=follow).status_code == 200
@@ -229,7 +242,7 @@ def test_confirmed_reply_grants_latest_employee_without_changing_author(pilot):
     _check_access(first, rid, False)
     _check_access(second, rid, True)
     _check_access(author, rid, True)
-    _check_access(boss, rid, True)
+    _check_access(boss, rid, True, owner=True)
     assert first.patch(path, json={**SCOPE, "comment": "Старая вкладка"}).status_code == 403
     assert first.patch(op, json={**SCOPE, "amount_kopecks": 9999}).status_code == 403
     assert first.post(op + "/void", json=SCOPE).status_code == 403
@@ -245,7 +258,7 @@ def test_confirmed_reply_grants_latest_employee_without_changing_author(pilot):
     assert comments == {"Первая правка": users["first"], "Вторая правка": users["second"]}
 
 
-def test_unconfirmed_or_mismatched_evidence_never_transfers_access(pilot):
+def test_unconfirmed_or_mismatched_evidence_never_transfers_access(pilot, monkeypatch):
     sessions, clients, users = pilot
     author, first, second = (clients[k] for k in ("author", "first", "second"))
     rid = author.post("/api/chats/1/reports", json=SCOPE).json()["id"]
@@ -258,6 +271,8 @@ def test_unconfirmed_or_mismatched_evidence_never_transfers_access(pilot):
         assert second.patch(f"/api/reports/{rid}", json={**SCOPE, "comment": "Запрещено"}).status_code == 403, params
     _check_access(first, rid, True)
     _check_access(second, rid, False)
+    assert author.post("/api/chats/3/reports", json=SCOPE).status_code == 404
+    monkeypatch.setattr(main.settings, "app_mode", "demo")
     demo = author.post("/api/chats/3/reports", json=SCOPE).json()["id"]
     _reply(sessions, users["second"], chat=3)
     assert second.patch(f"/api/reports/{demo}", json={**SCOPE, "comment": "Демо"}).status_code == 403

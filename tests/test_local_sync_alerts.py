@@ -6,6 +6,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app import infrastructure as monitor, services
 from app.config import Settings
+from read_cabinet_fixture import bind_fixture, fixture_token_for
 from app.database import Base
 from app.models import Account, InfrastructureIncident, SyncLog, utcnow
 
@@ -14,7 +15,7 @@ def test_database_space_and_check_gap_open_once_and_recover_separately(tmp_path,
     pilot = "zhelezoglo"
     url = f"sqlite:///{tmp_path / 'synthetic.db'}"
     settings = Settings(_env_file=None, active_accounts=pilot, database_url=url, backup_enabled=False,
-                        wb_token_zhelezoglo="offline", app_mode="live", enable_internal_wb_capture=False,
+                        wb_token_zhelezoglo=fixture_token_for(pilot), app_mode="live", enable_internal_wb_capture=False,
                         database_warning_mib=1024, backup_directory=str(tmp_path / "backups"))
     engine = create_engine(url)
     Base.metadata.create_all(engine)
@@ -31,6 +32,11 @@ def test_database_space_and_check_gap_open_once_and_recover_separately(tmp_path,
         db.add(Account(id=pilot, name="Пилот", token_env="TEST"))
         db.add(SyncLog(account_id=pilot, status="success", started_at=utcnow() - timedelta(minutes=6),
                        finished_at=utcnow() - timedelta(minutes=5)))
+    # No stale-chat alarm until the cabinet has a usable, independently bound token.
+    monitor.inspect_and_record(factory, settings)
+    with factory.begin() as db:
+        assert db.scalar(select(InfrastructureIncident).where(InfrastructureIncident.issue_code == "chat_gap")) is None
+        bind_fixture(db, pilot)
     monitor.inspect_and_record(factory, settings)
     monitor.inspect_and_record(factory, settings)
     assert tmp_path.resolve() in used

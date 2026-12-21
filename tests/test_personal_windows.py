@@ -106,9 +106,8 @@ def test_employee_cabinet_selection_is_personal_and_validated(employees):
     check(two, [FIRST])
 
 
-def test_open_other_cabinet_in_independent_window_and_reload(employees, monkeypatch):
+def test_open_other_cabinet_in_independent_window_and_reload(employees):
     # Allow typing in the synthetic UI only. POST is blocked by serve() and the backend.
-    monkeypatch.setattr(Settings, "can_send_messages", property(lambda self: True))
     pw = pytest.importorskip("playwright.sync_api")
     client, _ = employees
     cookie = {"name": AUTH_COOKIE, "value": client.cookies.get(AUTH_COOKIE), "url": ORIGIN,
@@ -127,6 +126,12 @@ def test_open_other_cabinet_in_independent_window_and_reload(employees, monkeypa
                                   content=req.post_data_buffer, follow_redirects=False)
         if response.status_code in (401, 403) or response.status_code >= 500:
             errors.append((parts.path, response.status_code))
+        if parts.path == "/api/accounts" and response.status_code == 200:
+            data = response.json()
+            for account in data["accounts"]:
+                account["can_send_messages"] = True
+                account["message_mode"] = "enabled"
+            return route.fulfill(json=data)
         headers = {k: v for k, v in response.headers.items() if k not in ("content-length", "content-encoding")}
         route.fulfill(status=response.status_code, headers=headers, body=response.content)
 
@@ -218,18 +223,18 @@ def test_open_other_cabinet_in_independent_window_and_reload(employees, monkeypa
             check(a, FIRST, "Василиса")
             pw.expect(a.locator("#cabinetTabs [data-account-tab]")).to_have_count(1)
             b.close()
-            a.locator("#openCabinetButton").click()
+            a.locator(".cabinet-picker-trigger").click()
             with context.expect_page() as other:
-                a.locator(f'#cabinetMenu [data-cabinet-window="{SECOND}"]').click()
+                a.locator(f'#cabinetChoice [data-cabinet-window="{SECOND}"]').click()
             check(other.value, SECOND, "Николай")
             check(a, FIRST, "Василиса")
             assert len(context.pages) == 2
             a.goto(ORIGIN + "/workspace?section=questions")
             pw.expect(a.locator("#cabinetTabs [data-account-tab]")).to_have_count(1)
             pw.expect(a.locator(".personal-cabinet-link")).to_have_count(1)
-            a.locator("#openCabinetButton").click()
+            a.locator(".cabinet-picker-trigger").click()
             with context.expect_page() as opened_workspace:
-                a.locator(f'#cabinetMenu [data-cabinet-window="{SECOND}"]').click()
+                a.locator(f'#cabinetChoice [data-cabinet-window="{SECOND}"]').click()
             other_workspace = opened_workspace.value
             pw.expect(other_workspace.locator(f'[data-account-tab="{SECOND}"]')).to_have_attribute("aria-selected", "true")
             pw.expect(a.locator(f'[data-account-tab="{FIRST}"]')).to_have_attribute("aria-selected", "true")

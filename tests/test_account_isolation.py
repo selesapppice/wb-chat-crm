@@ -15,8 +15,8 @@ def memory_session() -> Session:
 def test_same_wb_chat_id_is_allowed_for_different_accounts():
     with memory_session() as session:
         session.add_all([
-            Account(id="zhelezoglo", name="ИП Железогло М. В.", token_env="TOKEN_A", sync_cursor="cursor-a"),
-            Account(id="pobeda", name="ИП Победа С. С.", token_env="TOKEN_B", sync_cursor="cursor-b"),
+            Account(id="zhelezoglo", name="ИП Тестовый Б. Б.", token_env="TOKEN_A", sync_cursor="cursor-a"),
+            Account(id="pobeda", name="ИП Учебный В. В.", token_env="TOKEN_B", sync_cursor="cursor-b"),
         ])
         session.flush()
         session.add_all([
@@ -34,7 +34,7 @@ def test_same_wb_chat_id_is_allowed_for_different_accounts():
 
 def test_duplicate_chat_inside_one_account_is_rejected():
     with memory_session() as session:
-        session.add(Account(id="pobeda", name="ИП Победа С. С.", token_env="TOKEN_B"))
+        session.add(Account(id="pobeda", name="ИП Учебный В. В.", token_env="TOKEN_B"))
         session.flush()
         session.add_all([
             Chat(account_id="pobeda", wb_chat_id="duplicate", buyer_name="Один"),
@@ -51,8 +51,8 @@ def test_duplicate_chat_inside_one_account_is_rejected():
 def test_same_rid_and_article_never_cross_account_boundary():
     with memory_session() as session:
         session.add_all([
-            Account(id="zhelezoglo", name="ИП Железогло", token_env="A"),
-            Account(id="pobeda", name="ИП Победа", token_env="B"),
+            Account(id="zhelezoglo", name="ИП Тестовый", token_env="A"),
+            Account(id="pobeda", name="ИП Учебный", token_env="B"),
         ])
         session.flush()
         session.add_all([

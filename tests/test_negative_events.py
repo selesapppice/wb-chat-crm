@@ -1,7 +1,7 @@
 """First negative rating is a durable event, separate from the current rating."""
 
 import asyncio
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
@@ -35,8 +35,8 @@ def test_threshold_change_does_not_reclassify_repeat_rating_and_raise_keeps_firs
     engine, db = _session()
     try:
         db.add_all([
-            Account(id="zhelezoglo", name="Железогло", token_env="Z", enabled=True),
-            Account(id="darashina", name="Дарашина", token_env="D", enabled=True),
+            Account(id="zhelezoglo", name="Тестовый", token_env="Z", enabled=True),
+            Account(id="darashina", name="Демо", token_env="D", enabled=True),
         ])
         db.flush()
         repeated = ReviewSnapshot(account_id="zhelezoglo", feedback_id="repeat-4", rating=4,
@@ -94,7 +94,7 @@ def test_threshold_change_does_not_reclassify_repeat_rating_and_raise_keeps_firs
 def test_backfill_from_versions_is_idempotent_after_rating_was_raised():
     engine, db = _session()
     try:
-        db.add(Account(id="zhelezoglo", name="Железогло", token_env="Z", enabled=True))
+        db.add(Account(id="zhelezoglo", name="Тестовый", token_env="Z", enabled=True))
         db.flush()
         review = ReviewSnapshot(account_id="zhelezoglo", feedback_id="history", rating=5,
                                 review_created_at=at(1), last_seen_at=at(6))
@@ -127,7 +127,7 @@ def test_backfill_from_versions_is_idempotent_after_rating_was_raised():
 def test_late_older_f12_reconciles_missing_negative_without_replacing_current_rating():
     engine, db = _session()
     try:
-        db.add(Account(id="zhelezoglo", name="Железогло", token_env="Z", enabled=True))
+        db.add(Account(id="zhelezoglo", name="Тестовый", token_env="Z", enabled=True))
         db.flush()
         db.add(NegativeThresholdChange(account_id="zhelezoglo", previous_threshold=3,
                                        threshold=4, effective_at=at(4), actor_name="Руководитель"))
@@ -198,7 +198,7 @@ def test_late_older_f12_reconciles_missing_negative_without_replacing_current_ra
 def test_first_score_after_unrated_observation_uses_observation_time():
     engine, db = _session()
     try:
-        db.add(Account(id="zhelezoglo", name="Железогло", token_env="Z"))
+        db.add(Account(id="zhelezoglo", name="Тестовый", token_env="Z"))
         row = ReviewSnapshot(account_id="zhelezoglo", feedback_id="initially-unrated",
                              review_created_at=at(1))
         db.add(row)
@@ -238,7 +238,7 @@ def test_both_review_sources_record_one_initial_negative_fact(monkeypatch):
     monkeypatch.setattr(case_services, "WBCaseClient", FakeCaseClient)
     engine, db = _session()
     try:
-        db.add(Account(id="zhelezoglo", name="Железогло", token_env="Z", enabled=True))
+        db.add(Account(id="zhelezoglo", name="Тестовый", token_env="Z", enabled=True))
         db.commit()
         internal = {"data": {"feedbacks": [{"id": "internal", "valuation": 2,
                                              "createdDate": int(at(1).timestamp() * 1000),

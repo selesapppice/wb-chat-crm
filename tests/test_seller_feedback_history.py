@@ -16,8 +16,8 @@ def test_fg_history_deduplicates_same_day_and_keeps_latest_change():
     Base.metadata.create_all(engine)
     start = datetime(2026, 12, 5, 8, 0, tzinfo=timezone.utc)
     with Session(engine) as db:
-        db.add_all([Account(id="zhelezoglo", name="Железогло", token_env="Z"),
-                    Account(id="darashina", name="Дарашина", token_env="D")])
+        db.add_all([Account(id="zhelezoglo", name="Тестовый", token_env="Z"),
+                    Account(id="darashina", name="Демо", token_env="D")])
         db.flush()
         upsert_fg_snapshot(db, "zhelezoglo", "123", 10, 9, start, 2, True)
         upsert_fg_snapshot(db, "zhelezoglo", "123", 10, 9, start + timedelta(hours=1), 2, True)
@@ -49,7 +49,7 @@ def test_fg_history_backfill_from_existing_complete_snapshot_is_idempotent():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
     with Session(engine) as db:
-        db.add(Account(id="zhelezoglo", name="Железогло", token_env="Z"))
+        db.add(Account(id="zhelezoglo", name="Тестовый", token_env="Z"))
         db.flush()
         db.add(SellerFeedbackSnapshot(account_id="zhelezoglo", nm_id="123", total_count=20,
                                       counted_count=19, pages=4, complete=True,

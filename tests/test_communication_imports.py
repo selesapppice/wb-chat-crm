@@ -47,6 +47,8 @@ def read(engine, source, account=CAB, token="test"):
 
 @pytest.mark.parametrize(("source", "size"), [("feedbacks", 1502), ("questions", 3002)])
 def test_resume_through_old_cap_after_restart_and_failed_page(local_db, source, size, monkeypatch):
+    # Synthetic provider with independently verified paging capability; not JWT inference.
+    monkeypatch.setattr("app.wb_case_client.wb_quota_tier", lambda _: "personal")
     end = datetime(2026, 11, 12, 9, tzinfo=timezone.utc)
     rows = [{"id": f"wb-{n}", "createdDate": (end - timedelta(minutes=n)).isoformat(),
              "text": f"Текст {n}", "productValuation": 4} for n in range(size)]

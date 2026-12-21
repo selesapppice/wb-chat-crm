@@ -14,6 +14,8 @@ from app.ai_settings import get_ai_db
 from app.database import Base
 from app.models import Account, ReplyActionLog, ReplyDraft, ReviewSnapshot
 from app.review_ai_import import ImportedReviewSuggestion, ImportRefused, import_review_suggestion, router
+from app.user_auth import Principal
+from app.access_control import PRESETS
 from tools import import_review_ai_suggestion as cli
 
 
@@ -59,11 +61,12 @@ def local(tmp_path, monkeypatch):
                                   current_pros="Удобно", current_cons="Мятый угол"))
     app = FastAPI()
     app.include_router(router)
-    actor = SimpleNamespace(role="employee")
+    actor = SimpleNamespace(role="employee", permissions=None)
 
     @app.middleware("http")
     async def auth(request: Request, call_next):
-        request.state.auth_user = actor
+        request.state.auth_user = Principal(1, "tester", "Тест", actor.role,
+                                            permissions=PRESETS[actor.role] if actor.permissions is None else actor.permissions)
         return await call_next(request)
 
     def database():
@@ -94,7 +97,9 @@ def test_cli_import_is_exact_separate_idempotent_and_drops_stale_suggestion(loca
     assert client.get(API.replace(CAB, "darashina")).json() == {"suggestion": None}
     actor.role = "developer"
     assert client.get(API).status_code == 403
-    actor.role = "manager"
+    actor.role, actor.permissions = "manager", frozenset({"chats"})
+    assert client.get(API).status_code == 403  # A manager account without the Reviews section.
+    actor.role, actor.permissions = "manager", None
     with factory.begin() as db:
         assert db.scalar(select(func.count()).select_from(ImportedReviewSuggestion)) == 1
         assert db.scalar(select(func.count()).select_from(ReplyDraft)) == 0

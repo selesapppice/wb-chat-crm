@@ -20,6 +20,7 @@ from app.report_filters import ReportFilters
 from app.report_periods import Period, _rollup, period_excel
 from app.reporting import report_summary
 from app.user_auth import Principal
+from app.access_control import PRESETS
 
 
 A = "zhelezoglo"
@@ -44,7 +45,7 @@ def pilot():
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
     with Session(engine) as db:
-        db.add(Account(id=A, name="Железогло", token_env="TEST"))
+        db.add(Account(id=A, name="Тестовый", token_env="TEST"))
         for uid, name in NAMES.items():
             db.add(User(id=uid, login=str(uid), display_name=name,
                         role="employee", password_hash="-", password_salt="-"))
@@ -72,7 +73,8 @@ def pilot():
         db.commit()
         request = Request({"type": "http", "scheme": "http", "path": "/", "server": ("testserver", 80),
                            "headers": [(b"host", b"testserver")]})
-        request.state.auth_user = Principal(1, "owner", "Руководитель", "manager")
+        request.state.auth_user = Principal(1, "owner", "Руководитель", "manager", permissions=PRESETS["manager"],
+                                            is_owner=True, owner_factor=True)
         yield db, request, revision
     engine.dispose()
 
@@ -132,12 +134,13 @@ def test_previous_work_panel_uses_period_actions_without_extra_expenses(pilot):
         page = browser.new_page()
         page.route("**/*", lambda route: route.abort())
         page.set_content('<main id="content"></main><p id="sourceNote"></p>')
+        page.add_script_tag(path=str(static / "range-picker.js"))
         page.add_script_tag(path=str(static / "report-workspace.js"))
         page.add_style_tag(path=str(static / "report-workspace.css"))
         page.evaluate("""payload => WbReportWorkspace.render({
             state:{request:1,reportView:'summary',reportSummaryAccount:'zhelezoglo',reportPeriod:'day',
                    reportSummaryEmployee:'',reportSummaryArticle:'',reportAnchor:'2026-12-06'},
-            request:1, getJson:async()=>payload, accountName:()=> 'Железогло', rerender:()=>{}
+            request:1, getJson:async()=>payload, accountName:()=> 'Тестовый', rerender:()=>{}
         })""", json.loads(json.dumps(payload, default=str)))
         assert page.locator(".report-prior-work dd").all_text_contents() == ["1", "1"]
         assert page.locator(".report-summary-metric strong").all_text_contents()[:4] == ["0", "0", "0", "1"]

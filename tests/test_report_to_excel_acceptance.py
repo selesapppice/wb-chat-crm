@@ -21,7 +21,7 @@ from sqlalchemy.orm import sessionmaker
 from app import main
 from app.activity_journal import get_journal_db
 from app.database import Base
-from app.models import Account, Chat, ChatSendReceipt, Message, ProductSnapshot, User
+from app.models import Account, Chat, ChatSendReceipt, CrmOwner, Message, ProductSnapshot, User
 from app.negative_feedback import get_negative_db
 from app.report_export import get_export_db
 from app.reporting import get_report_db
@@ -67,6 +67,7 @@ def test_chat_report_two_operations_analytics_download_and_return(tmp_path, monk
         db.add(Chat(id=CHAT,account_id=CAB,wb_chat_id="fixture-chat",article=SKU,product="Тестовая чашка",unread=0))
         db.add(ProductSnapshot(account_id=CAB,nm_id=SKU,card_json=json.dumps({"nm_id":SKU,"title":"Тестовая чашка","subject":"Посуда"})))
         db.flush()
+        db.add(CrmOwner(singleton=1, user_id=user.id, claimed_via="first_setup"))
         token = issue_session(db,user)
         stamp = datetime(2026,12,5,10,tzinfo=timezone.utc)
         db.add(Message(id=55,account_id=CAB,chat_id=CHAT,wb_event_id="local-fixture",sender="seller",
@@ -201,11 +202,7 @@ def test_chat_report_two_operations_analytics_download_and_return(tmp_path, monk
             expect(main_panel.locator(".an-kpis>div").filter(has_text="Сумма операций")).to_contain_text("140,75")
             expect(main_panel.locator(".an-kpis>div").filter(has_text="Вернули покупателям")).to_contain_text("100,25")
             expect(main_panel.locator(".an-kpis>div").filter(has_text="Расходы на решение проблем")).to_contain_text("40,50")
-            main_panel.locator("[data-an-setting=sourceKind]").select_option("operation")
-            links=main_panel.locator("a[href*='operation_id=']")
-            expect(links).to_have_count(2)
-            targets=[x.get_attribute("href") for x in links.all()]
-            assert {int(parse_qs(urlsplit(u).query)["operation_id"][0]) for u in targets}=={i for _,i in creation}
+            expect(main_panel.locator("[data-an-setting=sourceKind], [data-an-source-heading]")).to_have_count(0)
             page.locator("[data-analytics-tab=finance]").click()
             finance=page.locator("[data-finance]")
             expect(finance.locator("[data-fin-group=returns] strong")).to_contain_text("100,25")
@@ -214,6 +211,13 @@ def test_chat_report_two_operations_analytics_download_and_return(tmp_path, monk
             expect(finance.locator("[data-fin-product] .fin-expense strong")).to_contain_text("40,50")
             finance.locator("[data-fin-product]").click()
             expect(finance.locator("[data-fin-article]")).to_have_value(SKU)
+            links = finance.locator("[data-fin-records] li strong > a[href*='operation_id=']")
+            expect(links).to_have_count(2)
+            targets = [link.get_attribute("href") for link in links.all()]
+            queries = [parse_qs(urlsplit(target).query) for target in targets]
+            assert {int(q["operation_id"][0]) for q in queries} == {i for _, i in creation}
+            assert all(q["account_id"] == [CAB] and q["chat_id"] == [str(CHAT)] and
+                       q["report_id"] == [str(report)] for q in queries)
             page.set_viewport_size({"width":390,"height":840})
             finance.locator("[data-fin-type=reverse_logistics]").click()
             expect(finance.locator("[data-fin-records] li")).to_have_count(1)

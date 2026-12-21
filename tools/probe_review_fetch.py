@@ -1,4 +1,4 @@
-"""Open review section in a temporary Железогло AdsPower tab; print paths only."""
+"""Open review section in a temporary pilot AdsPower tab; print paths only."""
 
 import asyncio
 import json

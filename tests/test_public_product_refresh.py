@@ -2,7 +2,7 @@ import asyncio
 import httpx
 import pytest
 from sqlalchemy import select
-from tests.test_seller_full_product import sessions
+from tests.test_seller_full_product import sessions as sessions
 from app.models import SellerProductDetail
 from app.public_product_refresh import refresh_public
 

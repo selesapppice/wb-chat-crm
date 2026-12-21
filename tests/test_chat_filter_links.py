@@ -23,8 +23,8 @@ def test_product_review_return_filters_use_confirmed_links(tmp_path):
     at = datetime(2026, 12, 5, 12)
     with sessions.begin() as db:
         db.add_all([
-            Account(id="zhelezoglo", name="Железогло", token_env="TEST_ONLY_A"),
-            Account(id="darashina", name="Дарашина", token_env="TEST_ONLY_B"),
+            Account(id="zhelezoglo", name="Тестовый", token_env="TEST_ONLY_A"),
+            Account(id="darashina", name="Демо", token_env="TEST_ONLY_B"),
         ])
         db.flush()
         card_chat = Chat(account_id="zhelezoglo", wb_chat_id="card", article="123",
@@ -104,7 +104,7 @@ def test_chat_activity_dates_follow_moscow_calendar(tmp_path):
     Base.metadata.create_all(engine)
     sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     with sessions.begin() as db:
-        db.add(Account(id="zhelezoglo", name="Железогло", token_env="TEST_ONLY_A"))
+        db.add(Account(id="zhelezoglo", name="Тестовый", token_env="TEST_ONLY_A"))
         db.flush()
         for label, hour, minute, day in (
             ("before", 20, 59, 4), ("start", 21, 0, 4),

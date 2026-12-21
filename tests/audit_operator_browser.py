@@ -2,9 +2,7 @@
 import pytest
 import json
 import os
-import re
 from datetime import datetime, timedelta
-from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from fastapi.testclient import TestClient
@@ -16,7 +14,7 @@ from app.config import Settings, get_settings
 from app.database import Base
 from app.models import Account, Chat, Message, User
 from app.reporting import get_report_db
-from app.user_auth import hash_password
+from app.user_auth import AUTH_COOKIE, hash_password
 from app.workspace_modules import get_workspace_db
 
 
@@ -45,7 +43,7 @@ def test_synthetic_operator_audit(tmp_path, monkeypatch, late_error):
     with sessions.begin() as db:
         db.add(User(login="audit", display_name="Синтетический оператор", role="employee", active=True,
                     password_salt=salt, password_hash=hashed))
-        for account, label, base in (("zhelezoglo", "Железогло М. В.", 10), ("pobeda", "Победа С. С.", 20)):
+        for account, label, base in (("zhelezoglo", "Тестовый Б. Б.", 10), ("pobeda", "Учебный В. В.", 20)):
             db.add(Account(id=account, name=f"ИП {label}", token_env="SYNTHETIC_NO_TOKEN", enabled=True))
             db.flush()
             for n in (1, 2):
@@ -84,6 +82,9 @@ def test_synthetic_operator_audit(tmp_path, monkeypatch, late_error):
                                   content=req.post_data_buffer, follow_redirects=False)
         headers = dict(response.headers)
         headers.pop("content-length", None)
+        if url.path == "/api/auth/login" and response.status_code == 200:
+            headers["set-cookie"] = next(value for value in response.headers.get_list("set-cookie")
+                                         if value.startswith(AUTH_COOKIE + "="))
         payload = (route, response.status_code, headers, response.content)
         if control["hold_account"] == account and url.path == "/api/chats":
             held.append(payload)
@@ -128,10 +129,10 @@ def test_synthetic_operator_audit(tmp_path, monkeypatch, late_error):
             page.wait_for_timeout(100)
             record("unread_after_explicit_open", page.locator('[data-chat-id]').count() == 0, snapshot(page))
             page.screenshot(path=str(evidence/"00-unread-read-row.png"))
-            page.locator('#caseSummaryOpen').click()
-            expect(page.locator('#orderSubtitle')).to_contain_text("Железогло")
+            page.locator('#orderButton').click()
+            expect(page.locator('#orderSubtitle')).to_contain_text("Тестовый")
             page.screenshot(path=str(evidence/"01-shift-order-drawer.png"))
-            record("order_drawer_from_correct_chat", "Железогло" in page.locator('#orderSubtitle').inner_text(), snapshot(page))
+            record("order_drawer_from_correct_chat", "Тестовый" in page.locator('#orderSubtitle').inner_text(), snapshot(page))
             page.locator('[data-close="orderDrawer"]').first.click()
             record("work_status_control_absent", page.get_by_role("button", name="В работе", exact=True).count() == 0, {"filters":page.locator('.filters').inner_text()})
             page.wait_for_timeout(2600)
@@ -141,8 +142,8 @@ def test_synthetic_operator_audit(tmp_path, monkeypatch, late_error):
             expect(page.locator('#chatList .list-empty')).to_be_visible()
             record("unread_filter_after_f5", page.locator('[data-chat-id]').count() == 0 and page.locator('#filterCountUnread').inner_text() == "0", snapshot(page))
             page.locator('[data-filter="all"]').click()
-            for query, wanted in (("1234512",12),("Тест Железогло 2",12),("янтарь",12)):
-                with page.expect_response(lambda response: urlsplit(response.url).path == "/api/chats" and parse_qs(urlsplit(response.url).query).get("q") == [query]):
+            for query, wanted in (("1234512",12),("Тест Тестовый 2",12),("янтарь",12)):
+                with page.expect_response(lambda response, query=query: urlsplit(response.url).path == "/api/chats" and parse_qs(urlsplit(response.url).query).get("q") == [query]):
                     page.locator('#searchInput').fill(query)
                 expect(page.locator('[data-chat-id]')).to_have_count(1)
                 expect(page.locator(f'[data-chat-id="{wanted}"]')).to_be_visible()
@@ -248,7 +249,7 @@ def test_synthetic_operator_audit(tmp_path, monkeypatch, late_error):
                 page.wait_for_timeout(100)
                 record("failed_cabinet_cannot_open_foreign_chat", snapshot(page)["selected"] in (None,"pobeda"),snapshot(page))
                 page.screenshot(path=str(evidence/"07-error-foreign-chat.png"))
-                page.locator('#messageInput').fill("Синтетическая отправка мышью после 503 Победы")
+                page.locator('#messageInput').fill("Синтетическая отправка мышью после 503 Учебного")
                 page.locator('#sendButton').click()
                 page.wait_for_timeout(150)
                 sends = [item for item in requests if item["method"] == "POST" and item["path"].endswith('/messages')]

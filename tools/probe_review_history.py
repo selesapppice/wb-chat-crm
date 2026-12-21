@@ -1,4 +1,4 @@
-"""Read navigation paths from the open Железогло AdsPower profile."""
+"""Read navigation paths from the open pilot AdsPower profile."""
 
 import asyncio
 from urllib.parse import urlsplit

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.case_services import _review_fields
 from app.database import Base
 from app.models import Account, ProductSnapshot, ReviewSnapshot
+from app.review_answer_evidence import EVIDENCE_KEY
 from app.workspace_modules import workspace_review_products, workspace_reviews
 
 
@@ -50,7 +51,7 @@ def test_product_lookup_is_scoped_and_uses_matching_review_counts(db):
     by_account = {item["account_id"]: item for item in products["items"]}
     assert by_account["zhelezoglo"] == {
         "account_id": "zhelezoglo", "nm_id": "123", "review_count": 2, "product_name": "Чёрная чашка",
-        "supplier_article": "КР-10", "photo_url": photo,
+        "supplier_article": "КР-10", "photo_url": photo, "product_cover": None,  # URL is for another article
     }
     assert by_account["darashina"]["product_name"] == "Светильник"
     assert by_account["darashina"]["photo_url"] is None
@@ -100,6 +101,45 @@ def test_confirmed_status_moscow_calendar_and_exact_feedback_link(db):
     with pytest.raises(HTTPException) as out_of_order:
         workspace_review_products(db, date_from=day, date_to=date(2026, 12, 4))
     assert out_of_order.value.status_code == 422
+
+
+def test_answer_filter_matches_badges_before_paging_and_product_counts(db):
+    db.add_all([
+        review("old-reply", "15", seller_answer_text="Прежний ответ", rating=5, raw_json=json.dumps({
+            EVIDENCE_KEY: {"state": "unanswered", "source": "official"},
+        })),
+        review("other", "15", rating=5, raw_json='{"isAnswered":false}'),
+        review("confirmed", "15", rating=5, raw_json=json.dumps({
+            "isAnswered": True, "productInfo": {"name": "Паровой утюг"},
+        })),
+        review("stars", "16", rating=5, raw_json=json.dumps({
+            "_official_source": "wb_feedback_api", "productValuation": 5, "text": "", "pros": "", "cons": "",
+            "photoLinks": [], "video": None, "bables": [], "answer": None,
+        })),
+        review("uncertain", "16", raw_json="truncated"),
+        review("other-account", "15", account="darashina", raw_json='{"isAnswered":false}'),
+    ])
+    db.commit()
+    scope = {"account_id": "zhelezoglo"}
+    expected = {"answered": {"confirmed"}, "unanswered": {"old-reply", "other"},
+                "rating_only": {"stars"}, "unknown": {"uncertain"}}
+    for state, ids in expected.items():
+        rows = workspace_reviews(db, **scope, answer_state=state)
+        assert rows["total"] == len(ids)
+        assert {item["feedback_id"] for item in rows["items"]} == ids
+        assert all(item["answer_state"] == state for item in rows["items"])
+        products = workspace_review_products(db, **scope, answer_state=state)
+        assert products["total"] == 1 and products["items"][0]["review_count"] == len(ids)
+    filters = dict(q="УТЮГ", answer_state="unanswered", rating=5, page_size=1)
+    assert workspace_review_products(db, **filters)["items"][0]["review_count"] == 2
+    pages = [workspace_reviews(db, **filters, page=i) for i in (1, 2)]
+    assert all(p["total"] == p["pages"] == 2 for p in pages)
+    assert {p["items"][0]["feedback_id"] for p in pages} == expected["unanswered"]
+    assert workspace_reviews(db, **scope, **filters, feedback_id="confirmed")["total"] == 1
+    for handler in (workspace_reviews, workspace_review_products):
+        with pytest.raises(HTTPException) as invalid:
+            handler(db, answer_state="invalid")
+        assert invalid.value.status_code == 422
 
 
 def test_count_and_deep_sql_pagination_load_only_the_requested_review(db):

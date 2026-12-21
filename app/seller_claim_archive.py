@@ -111,7 +111,7 @@ def archive_source_health(db, account_id, now, *, scheduled=False):
         result_label=("Заявок по последнему полученному списку: "+str(row.last_result_count) if last else "Список ещё не получен"),
         last_error=row.last_error if row and row.last_error in (
             "Обновление прервано при остановке CRM.","WB ограничил частоту запросов (429).",
-            "WB отклонил доступ к данным.","Обновление не завершено. Проверьте открытый профиль Железогло и вход в Seller.") else None,
+            "WB отклонил доступ к данным.","Обновление не завершено. Проверьте открытый профиль продавца и вход в Seller.") else None,
         can_retry=False,retry_at=None,manual_import=True,scheduled=scheduled,
-        retry_reason=("Обновляется раз в сутки через открытый профиль Железогло. " if scheduled else "Ручной сбор через профиль Железогло. ")+
+        retry_reason=("Обновляется раз в сутки через открытый профиль продавца. " if scheduled else "Ручной сбор через профиль продавца. ")+
           "Полнота всей истории WB не подтверждена. Сбор не меняет решения по заявкам.")

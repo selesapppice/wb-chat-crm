@@ -52,6 +52,8 @@ def test_processed_list_with_full_empty_answer_and_content_is_not_a_reply():
 
 
 def test_list_membership_survives_partial_responses_and_answer_edits_trigger_change(monkeypatch):
+    # Field merge scenario uses a fake provider with verified paging capability.
+    monkeypatch.setattr("app.wb_case_client.wb_quota_tier", lambda _: "personal")
     seen_requests = []
     client = WBCaseClient("test", "https://example.invalid", "https://example.invalid", "https://example.invalid")
 

@@ -1,6 +1,6 @@
 from datetime import datetime,timezone
 from sqlalchemy import select
-from tests.test_seller_full_product import sessions
+from tests.test_seller_full_product import sessions as sessions
 from app.models import Chat
 from app.case_services import case_card_payload
 from app.seller_product_details import save_product_details

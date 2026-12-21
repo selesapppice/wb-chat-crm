@@ -63,7 +63,7 @@ def test_due_scope_includes_products_without_saved_reviews(monkeypatch):
     Base.metadata.create_all(engine)
     now = datetime(2026, 12, 5, 15, tzinfo=timezone.utc)
     with Session(engine) as db:
-        db.add(Account(id="zhelezoglo", name="Железогло", token_env="Z", enabled=True))
+        db.add(Account(id="zhelezoglo", name="Тестовый", token_env="Z", enabled=True))
         db.add(ProductSnapshot(account_id="zhelezoglo", nm_id="999"))
         db.add(SellerFeedbackSnapshot(account_id="zhelezoglo", nm_id="123", total_count=10,
                                       counted_count=9, pages=2, complete=True, observed_at=now))

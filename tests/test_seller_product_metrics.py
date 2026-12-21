@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
-from tests.test_seller_full_product import sessions
+from tests.test_seller_full_product import sessions as sessions
 from app.models import SellerProductDetail, Chat
 from app.seller_product_details import save_product_details, seller_product_for
 from app.seller_product_metrics import normalise_metric, sync_product_metrics, METRIC_URLS

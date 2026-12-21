@@ -1,4 +1,4 @@
-"""Resume a read-only reconciliation of the saved Железогло report inventory.
+"""Resume a read-only reconciliation of the saved pilot report inventory.
 
 No raw WB responses or tokens are written. A mismatch stops the batch for review.
 This verifies the known inventory, not that WB has no additional reports.

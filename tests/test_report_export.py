@@ -40,8 +40,8 @@ def test_report_export_scopes_cabinet_and_period_without_contacts(monkeypatch, s
     Base.metadata.create_all(engine)
     with Session(engine) as db:
         db.add_all([
-            Account(id="zhelezoglo", name="ИП Железогло", token_env="Z", enabled=True),
-            Account(id="darashina", name="ИП Дарашина", token_env="D", enabled=True),
+            Account(id="zhelezoglo", name="ИП Тестовый", token_env="Z", enabled=True),
+            Account(id="darashina", name="ИП Демо", token_env="D", enabled=True),
             Chat(id=1, account_id="zhelezoglo", wb_chat_id="z1", article="123", product="Товар Z",
                  buyer_name="PRIVATE BUYER Z"),
             Chat(id=2, account_id="darashina", wb_chat_id="d1", article="456", product="Товар D",
@@ -79,8 +79,12 @@ def test_report_export_scopes_cabinet_and_period_without_contacts(monkeypatch, s
     sessions = sessionmaker(engine)
     monkeypatch.setattr("app.main.auth_session_factory", sessions)
     client = TestClient(app, base_url="http://127.0.0.1:8810")
-    sign_in_pilot(client, sessions, "manager")
     try:
+        # Even a manager with the export permission cannot open owner-only history.
+        sign_in_pilot(client, sessions, "manager")
+        assert client.get("/api/reports?account_id=zhelezoglo").status_code == 403
+        assert client.get("/api/report-export.xlsx?account_id=zhelezoglo").status_code == 403
+        sign_in_pilot(client, sessions, "owner")
         response = client.get("/api/report-export.xlsx", params={
             "account_id": "zhelezoglo", "employee": "Мария", "status": "complete",
             "date_from": "2026-12-04", "date_to": "2026-12-04",
@@ -95,11 +99,11 @@ def test_report_export_scopes_cabinet_and_period_without_contacts(monkeypatch, s
             assert "xl/worksheets/sheet1.xml" in names and "xl/worksheets/sheet2.xml" in names
             report_text = " ".join(_sheet_texts(archive, 1))
             operation_text = " ".join(_sheet_texts(archive, 2))
-            assert "ИП Железогло" in report_text and "Товар Z" in report_text
-            assert "ИП Дарашина" not in report_text and "Товар D" not in report_text
+            assert "ИП Тестовый" in report_text and "Товар Z" in report_text
+            assert "ИП Демо" not in report_text and "Товар D" not in report_text
             assert "Возврат через ЛК" in operation_text
             assert "Дата неизвестна" not in operation_text
-            assert "ИП Дарашина" not in operation_text
+            assert "ИП Демо" not in operation_text
             operation_xml = archive.read("xl/worksheets/sheet2.xml").decode("utf-8")
             assert "1500.00" in operation_xml
             all_xml = " ".join(archive.read(name).decode("utf-8") for name in names if name.endswith(".xml"))

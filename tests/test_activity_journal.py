@@ -14,6 +14,7 @@ from app.database import Base
 from app.models import (Account, AISettingChange, Chat, ChatSendReceipt, InfrastructureIncident, InternalWbObservation, ManagerReport, ManagerReportRevision,
                         Message, ReplyActionLog, ReturnActionLog, ReturnSnapshot, ReviewSnapshot, SyncLog, User, UserAccessEvent)
 from app.user_auth import Principal
+from app.access_control import PRESETS
 
 
 AT = datetime(2026, 12, 4, 23, tzinfo=timezone.utc)
@@ -64,7 +65,9 @@ def api(two_synthetic_accounts):
     async def principal(request: Request, call_next):
         role = request.headers.get("x-test-role")
         if role:
-            request.state.auth_user = Principal(4,"private-login","private-person",role)
+            granted = request.headers.get("x-test-permissions")
+            request.state.auth_user = Principal(4,"private-login","private-person",role,
+                                                permissions=PRESETS[role] if granted is None else frozenset(granted.split(",")))
         return await call_next(request)
 
     def tmp_session():
@@ -84,6 +87,8 @@ def test_activity_privacy_authority_and_exact_links(api):
     url="/api/operations/activity"
     assert client.get(url).status_code in (401,403)
     assert client.get(url,headers={"x-test-role":"employee"}).status_code == 403
+    # A manager account is not an owner: without the granted section it sees nothing here.
+    assert client.get(url,headers={"x-test-role":"manager","x-test-permissions":"chats"}).status_code == 403
     manager=client.get(url,headers={"x-test-role":"manager"})
     assert manager.status_code == 200
     rows=manager.json()["items"]

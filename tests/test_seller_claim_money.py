@@ -1,6 +1,6 @@
 import pytest
 from app.return_workspace import seller_claim_price
-from test_return_workspace import db, claim, detail
+from test_return_workspace import db as db, claim, detail
 
 def test_claim_value_keeps_provenance_and_does_not_invent_order(db):
     db.add(claim("archive-money", {"price":1328,"currencyCode":"643"},

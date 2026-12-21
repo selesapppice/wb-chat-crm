@@ -18,8 +18,8 @@ def test_review_deep_link_is_exact_account_scoped_and_ignores_list_filters(tmp_p
     Base.metadata.create_all(engine)
     with Session(engine) as db:
         db.add_all([
-            Account(id="zhelezoglo", name="Железогло", token_env="TEST_Z"),
-            Account(id="darashina", name="Дарашина", token_env="TEST_D"),
+            Account(id="zhelezoglo", name="Тестовый", token_env="TEST_Z"),
+            Account(id="darashina", name="Демо", token_env="TEST_D"),
         ])
         db.add(ReviewSnapshot(
             account_id="zhelezoglo", feedback_id="wb-500", nm_id="123", rating=2,

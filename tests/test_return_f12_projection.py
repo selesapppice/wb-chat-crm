@@ -41,6 +41,8 @@ def get(db, account="pobeda"):
 
 @pytest.mark.parametrize("official_first", [False, True])
 def test_seller_and_official_observations_keep_their_own_authority(db, monkeypatch, official_first):
+    # Field merge scenario uses a fake provider with verified paging capability.
+    monkeypatch.setattr("app.wb_case_client.wb_quota_tier", lambda _: "personal")
     class Client:
         def __init__(self, *args): pass
         async def __aenter__(self): return self

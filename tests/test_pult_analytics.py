@@ -12,6 +12,7 @@ from sqlalchemy.orm import sessionmaker
 from app import main, pult_analytics
 from app.database import Base
 from app.models import User
+from app.pult_access import UserPultGrant
 from app.user_auth import AUTH_COOKIE, issue_session
 
 REPORT = {
@@ -77,7 +78,7 @@ def test_ssh_command_is_fixed_and_strict(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("stdout, message", [
     (b"", "недоступен"),
-    (b'{"error": "bad period"}', "bad period"),
+    (b'{"error": "bad period"}', "недоступен"),
     (b"[1]", "Неожиданный"),
 ])
 def test_run_maps_failures(tmp_path, monkeypatch, stdout, message):
@@ -97,12 +98,16 @@ def client(tmp_path, monkeypatch):
     conf = settings(tmp_path)
     seen = []
     monkeypatch.setattr(pult_analytics, "get_settings", lambda: conf)
-    monkeypatch.setattr(pult_analytics, "_run", lambda s, p: seen.append(p) or REPORT)
+    def report(s, p):
+        seen.append(p)
+        return {**REPORT, "filters": {**REPORT["filters"], **p}}
+    monkeypatch.setattr(pult_analytics, "_run", report)
     http = TestClient(main.app, base_url="http://127.0.0.1:8137")
     with sessions.begin() as db:
         user = User(login="staff", display_name="Сотрудник", role="employee", active=True, password_salt="-", password_hash="-")
         db.add(user)
         db.flush()
+        db.add(UserPultGrant(user_id=user.id, capability="analytics.view"))
         token = issue_session(db, user)
     assert http.get("/api/analytics/pult").status_code == 401
     http.cookies.set(AUTH_COOKIE, token)
@@ -139,7 +144,9 @@ def test_endpoint_refresh_and_unavailable(client, monkeypatch):
 
 def test_endpoint_reports_not_configured(client):
     Path(client.conf.pult_analytics_key).unlink()
-    assert client.get("/api/analytics/pult").json() == {"configured": False}
+    payload = client.get("/api/analytics/pult").json()
+    assert payload["configured"] is False
+    assert not any(payload["capabilities"][key] for key in ("summary", "details", "excel"))
     assert client.seen == []
 
 
@@ -164,7 +171,11 @@ def test_pult_tab_renders_report_safely():
             page.add_script_tag(content="""
                 window.PAYLOAD = null;
                 function readJson(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
-                async function getJson(url) { await window.record(url); return window.PAYLOAD; }
+                window.fetch = async url => {
+                    await window.record(url);
+                    const payload = url.endsWith('/status') ? {configured:window.PAYLOAD.configured,permissions:{view:true,export:false},capabilities:{summary:true}} : window.PAYLOAD;
+                    return new Response(JSON.stringify(payload),{headers:{'Content-Type':'application/json'}});
+                };
                 window.WbAnalyticsWorkspace = {error: (c, e) => { c.textContent = 'ERR ' + e.message; }};
             """ + script)
             page.evaluate("p => { window.PAYLOAD = p; }", payload)
@@ -174,10 +185,18 @@ def test_pult_tab_renders_report_safely():
             expect(host).to_contain_text("Отзывы и вопросы")
             expect(host).to_contain_text("4,25 ★")
             expect(host).to_contain_text("ЭКОМ <b>x</b>")
-            expect(host).to_contain_text("Уникальные диалоги точные только с 04.12.2026")
+            dialogs = host.locator(".pult-summary dl > div").filter(has_text="Уникальные диалоги")
+            expect(dialogs.locator("dd")).to_have_text("40\n04.12.2026 – 07.12.2026", use_inner_text=True)
+            period = dialogs.locator("small")
+            expect(period).to_be_visible()
+            expect(period).to_have_attribute("title", "Точный период для уникальных диалогов: 04.12.2026 – 07.12.2026")
             expect(host.locator("b")).to_have_count(0)
             expect(host.locator("img")).to_have_count(0)
             assert "date_from=2026-12-01" in requested[-1] and "date_to=2026-12-07" in requested[-1]
+            page.evaluate("window.PAYLOAD.unique_dialogs.exact_for_selected = true")
+            page.evaluate(f"() => WbPultAnalytics.display(document.querySelector('#panel'), {ctx})")
+            expect(dialogs.locator("dd")).to_have_text("40")
+            expect(period).to_have_count(0)
             page.evaluate("() => { window.PAYLOAD = {configured: false}; }")
             page.evaluate(f"() => WbPultAnalytics.display(document.querySelector('#panel'), {ctx})")
             expect(host).to_contain_text("Общий пульт не подключён")

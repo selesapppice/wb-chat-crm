@@ -13,9 +13,11 @@ from app import reporting, services
 from app.activity_journal import activity
 from app.config import Settings
 from app.database import Base, migrate_sqlite_schema
+from read_cabinet_fixture import bind_fixture, fixture_token_for
 from app.models import Account, Chat, ManagerReport, ManagerReportRevision, Message, User
 from app.staff_analytics import staff_metrics
 from app.user_auth import Principal
+from app.access_control import PRESETS
 from app.wb_client import EventPage
 
 
@@ -28,11 +30,14 @@ def crm(tmp_path, monkeypatch, two_synthetic_accounts):
     engine = create_engine("sqlite:///" + (tmp_path / "crm.db").as_posix(), connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
     sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
-    users = [Principal(i, f"user{i}", f"Сотрудник {i}", role)
+    users = [Principal(i, f"user{i}", f"Сотрудник {i}", role, permissions=PRESETS[role])
              for i, role in [(1, "employee"), (2, "manager"), (3, "employee")]]
     with sessions.begin() as db:
         db.add_all([Account(id=key, name=key, token_env="TEST") for key in (A, B)])
-        db.add_all([User(**vars(u), password_salt="-", password_hash="-") for u in users])
+        for key in (A, B):
+            bind_fixture(db, key)
+        db.add_all([User(id=u.id, login=u.login, display_name=u.display_name, role=u.role,
+                         password_salt="-", password_hash="-") for u in users])
         db.flush()
         db.add_all([Chat(id=i, account_id=key, wb_chat_id=wid) for i, key, wid in (
             (1, A, "shared-chat"), (2, B, "shared-chat"), (3, A, "without-report"), (4, A, "draft"))])
@@ -62,7 +67,7 @@ def crm(tmp_path, monkeypatch, two_synthetic_accounts):
             self.served = True
             return EventPage(batch, str(int(cursor or 0) + 1))
     monkeypatch.setattr(services, "WBChatClient", Source)
-    config = Settings(_env_file=None, app_mode="live", wb_token_zhelezoglo="fake", wb_token_darashina="fake")
+    config = Settings(_env_file=None, app_mode="live", wb_token_zhelezoglo=fixture_token_for(A), wb_token_darashina=fixture_token_for(B))
 
     def sync(account, *events):
         batch[:] = events
@@ -164,7 +169,7 @@ def test_repeat_preserves_history_exact_scope_idempotency_and_conflicting_tabs(c
         assert [r.actor_user_id for r in history] == [None, None, 2, None]
         stats = staff_metrics(db, [A], kind="chat")
         assert stats["total_items"] == 1 and stats["items"][0]["employee_id"] == 2
-        log = activity(db, Principal(2, "manager", "Руководитель", "manager"), account_id=A, module="reports")
+        log = activity(db, Principal(2, "manager", "Руководитель", "manager", permissions=PRESETS["manager"]), account_id=A, module="reports")
         observed = [(item["action"], item["actor_kind"], item["actor_id"]) for item in log["items"]]
         assert ("Начата повторная обработка обращения", "system", None) in observed
         assert ("Поступило следующее сообщение покупателя", "system", None) in observed

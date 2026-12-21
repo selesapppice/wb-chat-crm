@@ -17,8 +17,8 @@ def test_scope_uses_explicit_account_article_fields_without_opaque_feed_ids():
     Base.metadata.create_all(engine)
     with Session(engine) as db:
         db.add_all([
-            Account(id="zhelezoglo", name="Железогло", token_env="Z", enabled=True),
-            Account(id="darashina", name="Дарашина", token_env="D", enabled=True),
+            Account(id="zhelezoglo", name="Тестовый", token_env="Z", enabled=True),
+            Account(id="darashina", name="Демо", token_env="D", enabled=True),
             Account(id="disabled", name="Отключённый", token_env="X", enabled=False),
         ])
         db.flush()

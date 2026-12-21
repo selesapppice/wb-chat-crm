@@ -44,8 +44,8 @@ def test_catalog_freshness_by_source_cabinet_and_checkpoint(tmp_path, monkeypatc
     Base.metadata.create_all(engine)
     sessions = sessionmaker(bind=engine)
     with sessions() as db:
-        db.add_all([Account(id=CABINET, name="Железогло", token_env="TEST"),
-                    Account(id="darashina", name="Дарашина", token_env="TEST")])
+        db.add_all([Account(id=CABINET, name="Тестовый", token_env="TEST"),
+                    Account(id="darashina", name="Демо", token_env="TEST")])
         db.commit()
         pair(db, CABINET, CABINET)
         pair(db, "darashina", "darashina")
@@ -128,11 +128,9 @@ def test_catalog_freshness_by_source_cabinet_and_checkpoint(tmp_path, monkeypatc
         content = page.locator("#content")
         expect = playwright.expect
         expect(content).to_contain_text("Сохранённый отзыв")
-        expect(note).to_contain_text("Показаны сохранённые отзывы. Сбой обновления через WB API. Догрузка истории приостановлена.")
-        for label, hour in (("последнее успешное обновление", "15:00"), ("Последняя попытка", "19:00"),
-                            ("Страниц сохранено: 1 · последняя", "18:00"), ("последнее наблюдение", "17:00")):
-            expect(note).to_contain_text(re.compile(re.escape(label) + "[^·]*?" + hour + " МСК"))
-        expect(note).not_to_contain_text("23:00")
+        expect(note.locator("[data-catalog-freshness]")).to_contain_text("Догрузка истории приостановлена.")
+        expect(note.locator("details")).to_have_count(0)
+        expect(note).not_to_contain_text(re.compile(r"WB API|Кабинет WB|F12|последнее наблюдение|обновление .* МСК", re.I))
 
         # Persist an actual completed checkpoint; drive the page's ordinary poll while search retains focus.
         search = page.locator("#workspaceSearch")
@@ -140,10 +138,9 @@ def test_catalog_freshness_by_source_cabinet_and_checkpoint(tmp_path, monkeypatc
         with ThreadPoolExecutor(max_workers=1) as worker:
             worker.submit(finish_review_sync).result()
         page.clock.fast_forward(30001)
-        expect(note).to_contain_text("21:00 МСК")
+        expect(note).to_have_text("")
         expect(note).not_to_contain_text("Догрузка")
         expect(note).not_to_contain_text("Сбой")
-        expect(note).to_contain_text("17:00 МСК")
         expect(search).to_be_focused()
         expect(content).to_contain_text("Сохранённый отзыв")
         consultant = page.get_by_role("button", name="Консультант", exact=True)
@@ -154,7 +151,6 @@ def test_catalog_freshness_by_source_cabinet_and_checkpoint(tmp_path, monkeypatc
         page.get_by_role("link", name="Открыть отзыв").click()
         expect(complaint).to_be_visible()
         expect(complaint).to_be_disabled()
-        expect(page.locator("#manualComplaintHint")).to_have_text("Ожидает подключения к WB")
 
         page.locator('[data-section="questions"]').click()
         expect(content).to_contain_text("Сохранённый вопрос")
@@ -162,9 +158,7 @@ def test_catalog_freshness_by_source_cabinet_and_checkpoint(tmp_path, monkeypatc
         expect(consultant).to_be_disabled()
         expect(complaint).to_have_count(0)
         expect(note).to_contain_text("Догрузка истории продолжается.")
-        expect(note).to_contain_text("Страниц сохранено: 1")
-        expect(note).to_contain_text("13:00 МСК")
-        expect(note).not_to_contain_text("17:00 МСК")
+        expect(note).not_to_contain_text(re.compile(r"WB API|Кабинет WB|F12|Страниц сохранено|МСК", re.I))
         page.locator('[data-question-mode="products"]').click()
         expect(content.locator(".review-columns")).to_contain_text("Сохранённый вопрос")
         expect(note).to_contain_text("Догрузка истории продолжается.")
@@ -172,13 +166,11 @@ def test_catalog_freshness_by_source_cabinet_and_checkpoint(tmp_path, monkeypatc
         if page.locator('[data-section="questions"]').get_attribute("aria-current") != "page":
             page.locator('[data-section="questions"]').click()
         expect(content).to_contain_text("Вопрос другого кабинета")
-        expect(note).to_contain_text("11:00 МСК")
-        expect(note).not_to_contain_text("13:00 МСК")
-        expect(note).not_to_contain_text("Догрузка")
-        expect(note).to_contain_text("пока не подтверждено")
+        expect(note).to_have_text("")
         page.locator('[data-section="returns"]').click()
         expect(consultant).to_have_count(0)
         expect(complaint).to_have_count(0)
+        expect(note).not_to_contain_text(re.compile(r"\d{2}:\d{2} МСК|последнее наблюдение|последнее успешное обновление", re.I))
         assert not errors
         browser.close()
     engine.dispose()

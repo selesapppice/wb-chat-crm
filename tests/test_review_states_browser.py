@@ -10,7 +10,7 @@ from app.case_services import cache_order_from_chat
 from app.models import Chat, ReviewSnapshot, utcnow
 from app.review_answer_evidence import EVIDENCE_KEY
 from app.user_auth import AUTH_COOKIE
-from test_personal_windows import employees, FIRST, ORIGIN
+from test_personal_windows import employees as employees, FIRST, ORIGIN
 
 
 def test_answer_states_list_detail_and_linked_chat(employees):

@@ -77,6 +77,8 @@ def test_history_pages_keep_time_and_id_order_under_inserts(tmp_path, monkeypatc
         principal = None
         assert client.get(more).status_code == 401
         principal = Principal(2, "reader", "Читатель", "employee")
+        assert client.get(more).status_code == 404
+        principal = Principal(2, "reader", "Читатель", "employee", permissions=frozenset({"reports", "reports.all"}))
         ids = [r["id"] for r in first["history"]]
         data = first
         while data["has_more"]:

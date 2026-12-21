@@ -14,7 +14,7 @@ from sqlalchemy.orm import sessionmaker
 from app import main, services
 from app.config import Settings
 from app.database import Base
-from app.models import Account, CabinetRegistration, InternalWbAccountBinding, User
+from app.models import Account, CabinetRegistration, CrmOwner, InternalWbAccountBinding, User
 from app.user_auth import AUTH_COOKIE, issue_session
 
 
@@ -33,7 +33,7 @@ def fixture_token(sid, expiry=4102444800):
 
 
 @pytest.fixture
-def registry(tmp_path, monkeypatch):
+def registry(tmp_path, monkeypatch, owner_step_ready):
     url = f"sqlite:///{tmp_path / 'registration.sqlite3'}"
     engine = create_engine(url, connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
@@ -56,16 +56,22 @@ def registry(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "delete_token", saved.pop)
     clients = []
 
-    def client(role="manager"):
+    def client(role="owner"):
+        """role="owner": another browser session of the single CRM owner; "manager" is not the owner."""
         # No lifespan: no background workers, backup or connection to WB.
         http = TestClient(main.app, base_url="http://127.0.0.1:8137")
         clients.append(http)
         if role:
             with sessions.begin() as db:
-                user = User(login=f"user{len(clients)}", display_name=role, role=role,
-                            active=True, password_salt="-", password_hash="-")
-                db.add(user)
-                db.flush()
+                owner = db.get(CrmOwner, 1) if role == "owner" else None
+                user = db.get(User, owner.user_id) if owner else None
+                if user is None:
+                    user = User(login=f"user{len(clients)}", display_name=role, role="manager" if role == "owner" else role,
+                                active=True, password_salt="-", password_hash="-")
+                    db.add(user)
+                    db.flush()
+                    if role == "owner":
+                        db.add(CrmOwner(singleton=1, user_id=user.id, claimed_via="first_setup"))
                 http.cookies.set(AUTH_COOKIE, issue_session(db, user))
         return http
 
@@ -84,6 +90,7 @@ def test_registration_requires_local_manager_even_before_setup(registry):
     employee = client("employee")
     assert public.post(CABINETS, json=REGISTRATION).status_code == 401
     assert employee.post(CABINETS, json=REGISTRATION).status_code == 403
+    assert client("manager").post(CABINETS, json=REGISTRATION).status_code == 403  # Not the owner.
     manager = client()
     assert manager.post(CABINETS, json=REGISTRATION, headers={"Origin": "http://localhost:8120"}).status_code == 403
     assert manager.post(CABINETS, json={**REGISTRATION, "name": "  "}).status_code == 422
@@ -154,6 +161,9 @@ def test_registered_token_scoping_and_disabled_account(registry):
     token = fixture_token(SID)
     body = {"account_id": CAB, "token": token}
     assert employee.post(TOKENS, json=body).status_code == 403
+    deputy = client("manager")
+    assert deputy.post(TOKENS, json=body).status_code == 403
+    assert deputy.get(TOKENS).json()["can_manage_tokens"] is False
     assert manager.post(TOKENS, json={**body, "account_id": "zhelezoglo"}).status_code == 409
     assert not saved
     accepted = manager.post(TOKENS, json=body)

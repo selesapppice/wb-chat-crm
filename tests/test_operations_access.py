@@ -17,7 +17,7 @@ from app.reporting import get_report_db
 
 
 @pytest.fixture
-def local_app(tmp_path, monkeypatch):
+def local_app(tmp_path, monkeypatch, owner_step_ready):
     engine = create_engine(f"sqlite:///{tmp_path / 'operations.db'}", connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
@@ -25,12 +25,12 @@ def local_app(tmp_path, monkeypatch):
         with factory() as db:
             yield db
     with factory() as db:
-        db.add(Account(id="zhelezoglo", name="ИП Железогло",token_env="UNUSED"))
+        db.add(Account(id="zhelezoglo", name="ИП Тестовый",token_env="UNUSED"))
         db.add(SyncState(account_id="zhelezoglo",source="questions",status="error",
                          last_error="HTTP 401 unauthorized confidential-fixture",last_sync_at=datetime.now(timezone.utc)))
         db.commit()
     monkeypatch.setattr(main,"auth_session_factory",factory)
-    monkeypatch.setattr(source_status, "account_credential", lambda *_: source_status.AccountCredential("available", "test-only"))
+    monkeypatch.setattr(source_status, "official_credential", lambda *_: source_status.AccountCredential("available", "test-only"))
     for fn in (main.get_db,get_report_db,get_journal_db):
         monkeypatch.setitem(main.app.dependency_overrides,fn,database)
     client=TestClient(main.app,base_url="http://127.0.0.1:8123")
@@ -55,7 +55,8 @@ def test_operations_routes_and_accounts_are_scoped(local_app):
     for role in ("employee","developer"):
         assert client.post("/api/auth/login",json={"login":role,"password":"fixture-account-pass"}).status_code==200
         if role=="employee":
-            assert client.get("/operations").status_code==403
+            denied_page = client.get("/operations", follow_redirects=False)
+            assert denied_page.status_code == 303 and denied_page.headers["location"] == "/"
             assert client.get("/api/infrastructure/status").status_code==403
             assert 'id="operationsNav"' not in client.get("/").text
         else:
@@ -87,7 +88,7 @@ def test_locked_database_keeps_workspaces_private_and_recovers(local_app, monkey
         page = client.get("/operations")
         assert page.status_code == 503
         assert "Локальная база CRM сейчас недоступна" in page.text
-        assert "Железогло" not in page.text and "fixture" not in page.text
+        assert "Тестовый" not in page.text and "fixture" not in page.text
         lock.rollback()
         assert client.get("/operations").status_code == 200
         assert client.get("/api/infrastructure/status").json()["accounts"]
@@ -118,7 +119,7 @@ def test_pult_opens_incident_and_filters_journal_in_browser(local_app):
             page.on("pageerror",lambda e: errors.append(type(e).__name__))
             page.route("**/*",route_local)
             page.goto(origin+"/operations")
-            expect(page.locator("#cabinets")).to_contain_text("Железогло")
+            expect(page.locator("#cabinets")).to_contain_text("Тестовый")
             expect(page.locator("#notifications")).to_contain_text("отклонил доступ")
             assert "confidential-fixture" not in page.locator("body").inner_text()
             page.get_by_role("link",name="Журнал действий").click()

@@ -100,8 +100,8 @@ def main():
     Base.metadata.create_all(engine)
     with Session(engine) as db:
         db.add_all([
-            Account(id="zhelezoglo", name="Железогло", token_env="WB_TOKEN_ZHELEZOGLO", enabled=True),
-            Account(id="darashina", name="Дарашина", token_env="WB_TOKEN_DARASHINA", enabled=True),
+            Account(id="zhelezoglo", name="Тестовый", token_env="WB_TOKEN_ZHELEZOGLO", enabled=True),
+            Account(id="darashina", name="Демо", token_env="WB_TOKEN_DARASHINA", enabled=True),
             Chat(id=1, account_id="zhelezoglo", wb_chat_id="test-z1", buyer_name="Тест", is_demo=False),
         ])
         db.commit()
@@ -119,9 +119,9 @@ def main():
             try:
                 with urlopen(f"http://127.0.0.1:{PORT}/api/health", timeout=1):
                     break
-            except Exception:
+            except Exception as exc:
                 if process.poll() is not None:
-                    raise RuntimeError("Локальный тестовый сайт завершился до запуска")
+                    raise RuntimeError("Локальный тестовый сайт завершился до запуска") from exc
                 time.sleep(0.25)
         else:
             raise RuntimeError("Локальный тестовый сайт не запустился")

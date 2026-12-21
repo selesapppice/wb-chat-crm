@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import create_engine, func, select
 
 from app.database import Base
+from read_cabinet_fixture import bind_fixture, fixture_token_for
 from app.models import Account, Chat, Message, SyncState, utcnow
 from sqlalchemy.orm import Session
 
@@ -20,10 +21,9 @@ from app import services
 from app.config import Settings
 from app.wb_client import EventPage
 
-url, phase = sys.argv[1:]
+url, phase, synthetic_token = sys.argv[1:]
 config = Settings(_env_file=None, app_mode="live", active_accounts="zhelezoglo",
-                  wb_token_zhelezoglo="synthetic", database_url=url, backup_enabled=False)
-services.account_token = lambda *args: "synthetic"
+                  wb_token_zhelezoglo=synthetic_token, database_url=url, backup_enabled=False)
 
 class Source:
     def __init__(self, *args): self.calls = 0
@@ -60,13 +60,14 @@ def test_process_death_preserves_atomic_cursor_messages_and_unread(tmp_path, pha
         conn.exec_driver_sql("PRAGMA journal_mode=WAL")
     Base.metadata.create_all(engine)
     with Session(engine) as db:
+        bind_fixture(db, "zhelezoglo")
         db.add(Account(id="zhelezoglo", name="Synthetic", token_env="TEST", sync_cursor="start"))
         db.add(Chat(account_id="zhelezoglo", wb_chat_id="chat"))
         db.add(SyncState(account_id="zhelezoglo", source="chat_snapshot", last_sync_at=utcnow(), status="success"))
         db.commit()
     root = Path(__file__).resolve().parents[1]
     def run(mode):
-        return subprocess.run([sys.executable, "-B", "-c", WORKER, url, mode], cwd=root,
+        return subprocess.run([sys.executable, "-B", "-c", WORKER, url, mode, fixture_token_for("zhelezoglo")], cwd=root,
                               env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
                               capture_output=True, text=True, timeout=30)
     try:

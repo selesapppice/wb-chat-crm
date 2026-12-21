@@ -82,6 +82,9 @@ def test_bridge_auth_pairing_legacy_observations_and_schema_upgrade(local, monke
     migrate_sqlite_schema(engine)
     assert client.get("/api/source-status").status_code == 401
     sign_in_pilot(client, factory)
+    employee_view = client.get("/api/source-status").json()
+    assert all(row["id"] != "adspower_f12" for account in employee_view["accounts"] for row in account["sources"])
+    sign_in_pilot(client, factory, role="manager")
     view = client.get("/api/source-status").json()
     assert f12(view)["heartbeat_status"] == "not_received"
     assert f12(view)["last_heartbeat_at"] is None and f12(view)["last_data_at"] == old.isoformat()

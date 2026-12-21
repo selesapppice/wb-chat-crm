@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 import os
-from pathlib import Path
 
 from .config import get_settings
 

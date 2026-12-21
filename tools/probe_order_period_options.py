@@ -1,4 +1,4 @@
-"""Inspect order-feed date presets in a temporary Железогло tab."""
+"""Inspect order-feed date presets in a temporary pilot tab."""
 
 import asyncio
 import re

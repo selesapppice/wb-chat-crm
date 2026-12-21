@@ -2,7 +2,7 @@
 import asyncio
 import sqlite3
 from contextlib import closing
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -37,6 +37,8 @@ def test_restore_preserves_newer_attempts_and_revokes_sessions(tmp_path):
             CREATE TABLE reply_action_logs(account_id, kind, source_id);
             CREATE TABLE return_action_logs(account_id,request_number,action,status,requested_at);
             CREATE TABLE chat_send_receipts(account_id,wb_chat_id,request_id);
+            CREATE TABLE cabinet_write_permissions(account_id,kind,enabled);
+            INSERT INTO cabinet_write_permissions VALUES('a','chat',1),('a','review',0);
             INSERT INTO return_action_logs VALUES('a','old','reject1','verified','2026-01-01');
         """)
     old = backup.create_backup(path, **SPACE)
@@ -54,6 +56,7 @@ def test_restore_preserves_newer_attempts_and_revokes_sessions(tmp_path):
     with closing(sqlite3.connect(path)) as db:
         assert db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 1
         assert db.execute("SELECT COUNT(*) FROM user_sessions WHERE revoked_at IS NULL").fetchone()[0] == 0
+        assert db.execute("SELECT COUNT(*) FROM cabinet_write_permissions WHERE enabled != 0").fetchone()[0] == 0
     engine = create_engine(f"sqlite:///{path}")
     with Session(engine) as db, pytest.raises(HTTPException) as held:
         check_external_send(db, "b", "review", "unrelated")
@@ -96,6 +99,52 @@ def test_new_destination_holds_without_claiming_knowledge_of_missing_receipts(tm
     assert status["restore_held"] and status["prior_receipt_tables"] == [] and not status["previous_available"]
     with pytest.raises(backup.BackupError):
         release_after_reconciliation(new, status["restore_id"], confirm_reconciled=False, confirm_stopped=True)
+
+
+def test_recovery_drill_rejects_active_restored_bridge_session(tmp_path, monkeypatch):
+    source = tmp_path / "source.db"
+    with closing(sqlite3.connect(source)) as db, db:
+        db.execute("CREATE TABLE internal_wb_bridge_sessions (id INTEGER PRIMARY KEY, invalidated_at TEXT)")
+        db.execute("INSERT INTO internal_wb_bridge_sessions VALUES (1, NULL)")
+    snapshot = backup.create_backup(source, **SPACE)
+    assert backup.recovery_drill(snapshot, scratch_parent=tmp_path / "drill", **SPACE)["restore_held"]
+    normal_protection = backup.protect_restored_database
+
+    def broken_protection(staged, previous):
+        normal_protection(staged, previous)
+        with closing(sqlite3.connect(staged)) as db, db:
+            db.execute("UPDATE internal_wb_bridge_sessions SET invalidated_at=NULL")
+
+    monkeypatch.setattr(backup, "protect_restored_database", broken_protection)
+    with pytest.raises(backup.BackupError, match="active bridge session"):
+        backup.recovery_drill(snapshot, scratch_parent=tmp_path / "drill", **SPACE)
+    assert list((tmp_path / "drill").iterdir()) == []
+
+
+@pytest.mark.parametrize(("table", "group"), [
+    ("chats", "wb_chats"), ("question_snapshots", "wb_questions"), ("product_snapshots", "wb_products"),
+])
+def test_recovery_drill_compares_chat_question_and_product_data(tmp_path, monkeypatch, table, group):
+    source = tmp_path / "source.db"
+    with closing(sqlite3.connect(source)) as db, db:
+        for name in ("chats", "question_snapshots", "product_snapshots"):
+            db.execute(f'CREATE TABLE "{name}" (id INTEGER PRIMARY KEY, value TEXT)')
+            db.execute(f'INSERT INTO "{name}" VALUES (1, ?)', ("original",))
+    snapshot = backup.create_backup(source, **SPACE)
+    normal_protection = backup.protect_restored_database
+
+    def broken_protection(staged, previous):
+        normal_protection(staged, previous)
+        with closing(sqlite3.connect(staged)) as db, db:
+            db.execute(f'UPDATE "{table}" SET value=?', ("changed",))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(backup, "protect_restored_database", broken_protection)
+        with pytest.raises(backup.BackupError, match=f"Restored content differs in {table}"):
+            backup.recovery_drill(snapshot, scratch_parent=tmp_path / "drill", **SPACE)
+    result = backup.recovery_drill(snapshot, scratch_parent=tmp_path / "drill", **SPACE)
+    assert result["groups"][group] == {"tables": 1, "rows": 1, "missing": []}
+    assert list((tmp_path / "drill").iterdir()) == []
 
 
 def test_failed_final_verification_keeps_new_target_empty(tmp_path, monkeypatch):
@@ -198,7 +247,7 @@ def test_adaptive_committed_critical_changes_and_cheap_status(tmp_path, monkeypa
     assert backup.verify_backup(created)["reason"] == "critical"
     assert backup._backup_if_due_with_delay(path, **kwargs)[0] is None
     engine.dispose()
-    settings = SimpleNamespace(backup_enabled=True, backup_directory="")
+    settings = SimpleNamespace(backup_enabled=True, backup_directory="", backup_interval_hours=24)
     monkeypatch.setattr(backup, "_sha256", lambda *_: pytest.fail("status rehashed the database"))
     assert backup.backup_status(path, settings)["status"] == "verified"
     backup._status_path(path).unlink()
@@ -207,6 +256,32 @@ def test_adaptive_committed_critical_changes_and_cheap_status(tmp_path, monkeypa
     with pytest.raises(backup.BackupSpaceError):
         backup.create_backup(path)
     assert backup.backup_status(path, settings)["status"] == "failed"
+
+
+def test_backup_status_warns_when_last_backup_exceeds_twice_interval(tmp_path, monkeypatch):
+    source = tmp_path / "source.db"
+    with closing(sqlite3.connect(source)) as db:
+        db.execute("CREATE TABLE sample(id INTEGER)")
+    snapshot = backup.create_backup(source, **SPACE)
+    created = datetime.fromisoformat(backup.verify_backup(snapshot)["created_at"])
+    settings = SimpleNamespace(backup_enabled=True, backup_directory="", backup_interval_hours=24)
+    elapsed = timedelta(hours=48)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return (created + elapsed).astimezone(tz or timezone.utc)
+
+    monkeypatch.setattr(backup, "datetime", Clock)
+    assert backup.backup_status(source, settings)["status"] == "verified"
+    elapsed += timedelta(seconds=1)
+    assert backup.backup_status(source, settings)["status"] == "stale"
+    backup._write_manifest(backup._status_path(source), {
+        "last_failure_at": Clock.now(timezone.utc).isoformat(), "reason": "Ошибка создания или проверки",
+    })
+    assert backup.backup_status(source, settings)["status"] == "failed"
+    settings.backup_enabled = False
+    assert backup.backup_status(source, settings)["status"] == "disabled"
 
 
 def test_chat_pending_commit_failure_and_new_identical_intent(tmp_path, monkeypatch):

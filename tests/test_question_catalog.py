@@ -55,7 +55,7 @@ def test_left_and_right_share_filters_but_only_askers_have_individual_rows(db):
     by_account = {item["account_id"]: item for item in all_products["items"]}
     assert by_account["zhelezoglo"] == {
         "account_id": "zhelezoglo", "nm_id": "111", "product_name": "Лампа из вопроса",
-        "supplier_article": "ЛА-10", "photo_url": photo, "question_count": 2,
+        "supplier_article": "ЛА-10", "photo_url": photo, "product_cover": None, "question_count": 2,
     }
     assert by_account["darashina"]["product_name"] == "Карандаш"
     assert by_account["darashina"]["photo_url"] is None

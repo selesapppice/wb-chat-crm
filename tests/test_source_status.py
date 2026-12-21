@@ -11,6 +11,7 @@ from app import main as main_module
 from app import case_services, services
 from app.config import Settings
 from app.database import Base, migrate_sqlite_schema
+from read_cabinet_fixture import bind_fixture, fixture_token_for
 from app.models import Account, SyncLog, SyncState
 from app.source_status import source_panel
 
@@ -20,18 +21,22 @@ def test_source_panel_keeps_last_success_and_retries_only_requested_reader(tmp_p
     Base.metadata.create_all(engine)
     sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     config = Settings(_env_file=None, app_mode="live", active_accounts="zhelezoglo",
-                      wb_token_zhelezoglo="mock-local-token")
+                      wb_token_zhelezoglo=fixture_token_for("zhelezoglo"))
     monkeypatch.setattr(main_module, "settings", config)
     monkeypatch.setattr(main_module, "SessionLocal", sessions)
     monkeypatch.setattr(main_module, "auth_session_factory", sessions)
     now = datetime.now(timezone.utc)
     with sessions.begin() as db:
-        db.add(Account(id="zhelezoglo", name="Железогло", token_env="TEST_ONLY"))
+        db.add(Account(id="zhelezoglo", name="Тестовый", token_env="TEST_ONLY"))
+        bind_fixture(db, "zhelezoglo")
         db.add(SyncState(account_id="zhelezoglo", source="feedbacks", status="error",
-                         last_sync_at=now - timedelta(minutes=11),
+                         last_sync_at=now - timedelta(minutes=26),
                          last_success_at=now - timedelta(hours=2),
                          last_result_count=42, last_changed=True,
                          last_error="WB API 500: временно недоступен"))
+        # A question read consumed the next shared turn; feedbacks are now eligible.
+        db.add(SyncState(account_id="zhelezoglo", source="questions", status="success",
+                         last_sync_at=now - timedelta(minutes=13)))
         db.add(SyncState(account_id="zhelezoglo", source="returns", status="success",
                          last_sync_at=now - timedelta(minutes=1),
                          last_success_at=now - timedelta(minutes=1),
@@ -84,12 +89,13 @@ def test_429_cooldown_is_per_source_and_never_calls_worker(tmp_path, monkeypatch
     Base.metadata.create_all(engine)
     sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     config = Settings(_env_file=None, app_mode="live", active_accounts="zhelezoglo",
-                      wb_token_zhelezoglo="mock-local-token")
+                      wb_token_zhelezoglo=fixture_token_for("zhelezoglo"))
     monkeypatch.setattr(main_module, "settings", config)
     monkeypatch.setattr(main_module, "SessionLocal", sessions)
     monkeypatch.setattr(main_module, "auth_session_factory", sessions)
     with sessions.begin() as db:
-        db.add(Account(id="zhelezoglo", name="Железогло", token_env="TEST_ONLY"))
+        bind_fixture(db, "zhelezoglo")
+        db.add(Account(id="zhelezoglo", name="Тестовый", token_env="TEST_ONLY"))
         db.add(SyncState(account_id="zhelezoglo", source="feedbacks", status="error",
                          last_sync_at=datetime.now(timezone.utc) - timedelta(minutes=20),
                          last_error="WB API 429: лимит отзывов"))
@@ -138,10 +144,11 @@ def test_partial_chat_cycle_keeps_previous_full_success(tmp_path):
     Base.metadata.create_all(engine)
     sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     config = Settings(_env_file=None, app_mode="live", active_accounts="zhelezoglo",
-                      wb_token_zhelezoglo="mock-local-token")
+                      wb_token_zhelezoglo=fixture_token_for("zhelezoglo"))
     now = datetime.now(timezone.utc)
     with sessions.begin() as db:
-        db.add(Account(id="zhelezoglo", name="Железогло", token_env="TEST_ONLY",
+        bind_fixture(db, "zhelezoglo")
+        db.add(Account(id="zhelezoglo", name="Тестовый", token_env="TEST_ONLY",
                        status="partial", last_sync_at=now - timedelta(minutes=2),
                        last_error="История сообщений пока неполная"))
         db.add_all([
@@ -170,15 +177,44 @@ def test_partial_chat_cycle_keeps_previous_full_success(tmp_path):
     engine.dispose()
 
 
+def test_chat_freshness_uses_open_and_idle_cabinet_thresholds(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path / 'chat-freshness.sqlite3'}")
+    Base.metadata.create_all(engine)
+    sessions = sessionmaker(bind=engine, expire_on_commit=False)
+    config = Settings(_env_file=None, app_mode="live", active_accounts="zhelezoglo,darashina,pobeda",
+                      wb_token_zhelezoglo=fixture_token_for("zhelezoglo"), wb_token_darashina=fixture_token_for("darashina"),
+                      wb_token_pobeda=fixture_token_for("pobeda"))
+    now = datetime.now(timezone.utc)
+    monkeypatch.setattr("app.watch_state.is_hot", lambda account_id, _ttl: account_id == "zhelezoglo")
+    with sessions.begin() as db:
+        for account_id in ("zhelezoglo", "darashina", "pobeda"):
+            bind_fixture(db, account_id)
+            db.add(Account(id=account_id, name=account_id, token_env="TEST", status="connected"))
+        for account_id in ("zhelezoglo", "darashina"):
+            db.add(SyncLog(account_id=account_id, status="success", started_at=now - timedelta(minutes=5, seconds=1),
+                           finished_at=now - timedelta(minutes=5), chats_received=1, events_received=0))
+    with sessions() as db:
+        accounts = source_panel(db, config, manager=True, now=now)["accounts"]
+    chats = {account["id"]: next(row for row in account["sources"] if row["id"] == "chat_snapshot")
+             for account in accounts}
+    assert chats["zhelezoglo"]["freshness"] == "stale"
+    assert chats["darashina"]["freshness"] == "fresh"
+    assert chats["pobeda"]["freshness"] == "unconfirmed"
+    assert "новых событий не сохранено" in chats["darashina"]["result_label"]
+    assert chats["zhelezoglo"]["status"] == "success"
+    engine.dispose()
+
+
 def test_background_chat_and_feedback_wait_after_429(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path / 'background-limit.sqlite3'}")
     Base.metadata.create_all(engine)
     sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     config = Settings(_env_file=None, app_mode="live", active_accounts="zhelezoglo",
-                      wb_token_zhelezoglo="mock-local-token")
+                      wb_token_zhelezoglo=fixture_token_for("zhelezoglo"))
     now = datetime.now(timezone.utc)
     with sessions.begin() as db:
-        db.add(Account(id="zhelezoglo", name="Железогло", token_env="TEST_ONLY",
+        bind_fixture(db, "zhelezoglo")
+        db.add(Account(id="zhelezoglo", name="Тестовый", token_env="TEST_ONLY",
                        status="error", last_error="WB API 429: лимит Chat API"))
         db.add(SyncState(account_id="zhelezoglo", source="feedbacks", status="error",
                          last_sync_at=now - timedelta(minutes=2), last_error="WB API 429: лимит отзывов"))
@@ -203,22 +239,23 @@ def test_unexpected_reader_error_is_recorded_without_exposing_token(tmp_path, mo
     Base.metadata.create_all(engine)
     sessions = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     config = Settings(_env_file=None, app_mode="live", active_accounts="zhelezoglo",
-                      wb_token_zhelezoglo="mock-local-token")
+                      wb_token_zhelezoglo=fixture_token_for("zhelezoglo"))
     with sessions.begin() as db:
-        db.add(Account(id="zhelezoglo", name="Железогло", token_env="TEST_ONLY"))
+        bind_fixture(db, "zhelezoglo")
+        db.add(Account(id="zhelezoglo", name="Тестовый", token_env="TEST_ONLY"))
 
     async def broken_reader(*_args):
-        raise RuntimeError("network error: mock-local-token")
+        raise RuntimeError("network error: " + config.wb_token_zhelezoglo)
 
     monkeypatch.setattr(main_module, "settings", config)
     monkeypatch.setattr(main_module, "SessionLocal", sessions)
     monkeypatch.setattr(main_module, "sync_one_official_source", broken_reader)
     result = main_module.run_source_in_worker("zhelezoglo", "feedbacks")
-    assert "mock-local-token" not in result["error"]
+    assert config.wb_token_zhelezoglo not in result["error"]
     with sessions() as db:
         row = db.query(SyncState).filter_by(account_id="zhelezoglo", source="feedbacks").one()
         assert row.status == "error" and row.last_sync_at is not None
-        assert "mock-local-token" not in row.last_error
+        assert config.wb_token_zhelezoglo not in row.last_error
     engine.dispose()
 
 

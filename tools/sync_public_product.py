@@ -1,4 +1,4 @@
-"""Refresh one browser-observed public card, local Железогло pilot only."""
+"""Refresh one browser-observed public card, local pilot pilot only."""
 import argparse
 import sqlite3
 from pathlib import Path

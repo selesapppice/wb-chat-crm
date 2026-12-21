@@ -19,7 +19,7 @@ DUE = datetime(2026, 12, 5, 3, 0, tzinfo=timezone.utc)
 
 
 @pytest.fixture
-def local_db(tmp_path, monkeypatch, two_synthetic_accounts):
+def local_db(tmp_path, monkeypatch, two_synthetic_accounts, owner_step_ready):
     engine = create_engine(f"sqlite:///{tmp_path/'daily.db'}", connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
@@ -56,7 +56,7 @@ def test_daily_schedule_permissions_and_snapshot_matches_selected_facts(local_db
     assert owner.put(schedule_url, json=settings).status_code == 403
     assert owner.post("/api/auth/setup", json=dict(login="boss", display_name="Начальник",
                                                     password="test-manager-password")).status_code == 201
-    assert owner.post("/api/auth/users", json=dict(login="user", display_name="Сотрудник", role="employee",
+    assert owner.post("/api/auth/users", json=dict(login="user", display_name="Сотрудник", role="manager",
                                                     password="test-worker-password")).status_code == 201
     worker = TestClient(main.app)
     assert worker.post("/api/auth/login", json=dict(login="user", password="test-worker-password")).status_code == 200
@@ -126,13 +126,24 @@ def test_daily_schedule_recovers_after_rollback_and_delayed_start(local_db, monk
         assert daily_reports._utc(row.generated_at) == late
 
 
-def test_manager_sets_schedule_and_opens_latest_day_in_browser(local_db):
+def test_summary_hides_daily_and_note_but_keeps_comparison_and_day_navigation(local_db):
     pw = pytest.importorskip("playwright.sync_api")
     origin = "http://127.0.0.1:8138"
     client = TestClient(main.app, base_url=origin)
     assert client.post("/api/auth/setup", json=dict(login="boss", display_name="Начальник",
                                                     password="test-manager-password")).status_code == 201
-    writes, errors = [], []
+    # Seed actual saved results through the synthetic API, independent of the removed controls.
+    schedule = client.put("/api/report-period/schedule", json={
+        "enabled": True, "timezone_name": "Europe/Moscow", "local_time": "06:00", "version": 0,
+    })
+    assert schedule.status_code == 200 and schedule.json()["enabled"]
+    with local_db() as db:
+        assert daily_reports.generate_due(db, DUE)
+    note = "Сверить изменение суммы"
+    selection = {"account_id": "all", "period": "day", "anchor": DAY.isoformat(), "article": "1"}
+    saved = client.put("/api/report-period/note", params=selection, json={"text": note, "version": 0})
+    assert saved.status_code == 200 and saved.json()["text"] == note
+    writes, errors, payloads = [], [], []
     def serve(route):
         req, url = route.request, urlsplit(route.request.url)
         if url.netloc != "127.0.0.1:8138":
@@ -142,6 +153,8 @@ def test_manager_sets_schedule_and_opens_latest_day_in_browser(local_db):
             writes.append((req.method, url.path))
         headers = {k:v for k,v in req.headers.items() if k != "cookie"}
         resp = client.request(req.method, url.path + "?" + url.query, headers=headers, content=req.post_data)
+        if url.path == "/api/report-period" and resp.status_code == 200:
+            payloads.append(resp.json())
         route.fulfill(status=resp.status_code, headers={k:v for k,v in resp.headers.items()
                       if k not in ("content-length","content-encoding")}, body=resp.content)
     with pw.sync_playwright() as driver:
@@ -151,26 +164,32 @@ def test_manager_sets_schedule_and_opens_latest_day_in_browser(local_db):
         page.route("**/*", serve)
         page.on("pageerror", lambda exc: errors.append(str(exc)))
         page.goto(origin+"/workspace?section=reports&view=summary")
-        panel = page.get_by_role("region", name="Ежедневный итог")
-        panel.get_by_text("Настроить расписание").click()
-        panel.get_by_label("Формировать ежедневно").check()
-        panel.get_by_label("Время", exact=True).fill("06:00")
-        panel.get_by_role("button", name="Сохранить расписание").click()
-        pw.expect(panel.get_by_role("status")).to_have_text("Расписание сохранено")
-        with local_db() as db:
-            assert daily_reports.generate_due(db, DUE)
         filters = page.locator("#reportSummaryFilters")
-        filters.locator('[name="anchor"]').fill("2026-12-06")
+        filters.locator('[name="account"]').select_option("all")
+        filters.locator('[name="anchor"]').fill(DAY.isoformat())
+        filters.locator('[name="article"]').fill("1")
         filters.get_by_role("button", name="Показать").click()
-        panel.get_by_role("button", name="Итог за 04.12.2026").click()
-        pw.expect(panel.get_by_role("heading")).to_have_text("Ежедневный итог за 04.12.2026")
-        pw.expect(panel.locator(".daily-figures")).to_contain_text("125")
+        coverage = page.locator("[data-comparison-coverage]")
+        pw.expect(coverage).to_contain_text("1 из 1")
+        pw.expect(page.locator('[data-comparison-metric="amount_kopecks"] td').first).to_contain_text("125")
+        assert payloads[-1]["daily"]["snapshot"]["totals"]["amount_kopecks"] == 12500
+        assert payloads[-1]["daily"]["can_set_schedule"] is True
+        assert payloads[-1]["my_note"]["text"] == note
+        assert payloads[-1]["notes"][0]["text"] == note
+
+        def check_removed_blocks():
+            panel = page.locator("#reportPanel")
+            pw.expect(panel.locator(".daily-report, .daily-schedule, .report-notes, #reportNoteText")).to_have_count(0)
+            for label in ("Ежедневный итог", "Дополнение к сводке", note):
+                pw.expect(panel.get_by_text(label, exact=False)).to_have_count(0)
+            pw.expect(panel.get_by_role("region", name="Сверка дневных итогов")).to_be_visible()
+
+        check_removed_blocks()
         with local_db.begin() as db:
             db.get(ManagerReportOperation, 1).amount_kopecks = 15000
         filters.locator('[name="period"]').select_option("week")
         filters.locator('[name="article"]').fill("1")
         filters.get_by_role("button", name="Показать").click()
-        coverage = page.locator("[data-comparison-coverage]")
         pw.expect(coverage).to_contain_text("1 из 7")
         delta = page.locator('[data-comparison-metric="amount_kopecks"] [data-delta]')
         pw.expect(delta).to_contain_text("+25")
@@ -182,19 +201,22 @@ def test_manager_sets_schedule_and_opens_latest_day_in_browser(local_db):
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert page.locator(".report-amounts").evaluate(
                 "node => [...node.querySelectorAll('strong')].every(x=>x.scrollWidth<=x.clientWidth+1)")
-        page.locator(".report-notes > summary").click()
-        page.locator("#reportNoteText").fill("Сверить изменение суммы")
+            check_removed_blocks()
         page.locator("details[data-comparison-days] > summary").click()
         assert page.evaluate("WbReportWorkspace.protectInteraction()")
         page.locator('[data-compare-day="2026-12-04"]').click()
         pw.expect(coverage).to_contain_text("1 из 1")
         pw.expect(filters.locator('[name="article"]')).to_have_value("1")
-        pw.expect(page.locator("#reportNoteText")).to_have_value("")
+        pw.expect(filters.locator('[name="anchor"]')).to_have_value(DAY.isoformat())
+        pw.expect(delta).to_contain_text("+25")
+        assert payloads[-1]["my_note"]["text"] == note
+        check_removed_blocks()
         page.locator("[data-comparison-back]").click()
         pw.expect(coverage).to_contain_text("1 из 7")
         pw.expect(filters.locator('[name="period"]')).to_have_value("week")
-        pw.expect(page.locator("#reportNoteText")).to_have_value("Сверить изменение суммы")
+        pw.expect(delta).to_contain_text("+25")
+        check_removed_blocks()
         assert "article=1" in page.locator("#reportSummaryExcel").get_attribute("href")
         assert "period=week" in page.locator("#reportSummaryExcel").get_attribute("href")
-        assert writes == [("PUT","/api/report-period/schedule")] and not errors
+        assert not writes and not errors
         browser.close()

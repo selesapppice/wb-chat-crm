@@ -19,7 +19,7 @@ def db():
     Account.__table__.create(engine)
     SyncLog.__table__.create(engine)
     with Session(engine) as session:
-        session.add(Account(id=PILOT, name="Железогло", token_env="TEST"))
+        session.add(Account(id=PILOT, name="Тестовый", token_env="TEST"))
         session.commit()
         yield session
     engine.dispose()

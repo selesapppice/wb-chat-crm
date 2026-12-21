@@ -23,8 +23,8 @@ def test_last_report_owns_review_and_nonreturn_expenses_remain_visible(two_synth
     try:
         with Session(engine) as db:
             db.add_all([
-                Account(id="zhelezoglo", name="Железогло", token_env="Z", enabled=True),
-                Account(id="darashina", name="Дарашина", token_env="D", enabled=True),
+                Account(id="zhelezoglo", name="Тестовый", token_env="Z", enabled=True),
+                Account(id="darashina", name="Демо", token_env="D", enabled=True),
             ])
             db.flush()
             db.add_all([

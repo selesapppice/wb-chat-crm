@@ -19,8 +19,8 @@ def test_report_note_search_unread_filters_and_cursor_scope(tmp_path):
     at = datetime(2026, 12, 5, 12)
     with sessions.begin() as db:
         db.add_all([
-            Account(id="zhelezoglo", name="Железогло", token_env="TEST_ONLY_A"),
-            Account(id="darashina", name="Дарашина", token_env="TEST_ONLY_B"),
+            Account(id="zhelezoglo", name="Тестовый", token_env="TEST_ONLY_A"),
+            Account(id="darashina", name="Демо", token_env="TEST_ONLY_B"),
         ])
         db.flush()
         z_chats = [Chat(account_id="zhelezoglo", wb_chat_id=f"z-{i}",

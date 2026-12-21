@@ -65,5 +65,5 @@ def product_source_health(db, account_id, now, *, scheduled=False):
                     row["last_error"]=state.last_error if state.last_error in (
                         "Обновление прервано при остановке CRM.", "WB ограничил частоту запросов (429).",
                         "WB отклонил доступ к данным.",
-                        "Обновление не завершено. Проверьте открытый профиль Железогло и вход в Seller.") else None
+                        "Обновление не завершено. Проверьте открытый профиль продавца и вход в Seller.") else None
     return result

@@ -1,10 +1,13 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
+
+import pytest
 
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 from app.database import Base
 from app.config import Settings
+from app.communication_quota import BASIC_INTERVAL, reserve_list_turn
 from app.models import Account, SyncState
 from app.internal_adapters import _apply_questions
 from app import question_repository
@@ -35,6 +38,26 @@ def question_source(monkeypatch, rows):
     monkeypatch.setattr(question_repository, "WBCaseClient", lambda *_: Client())
 
 
+@pytest.fixture
+def poll_questions(monkeypatch):
+    stamp = datetime(2025, 1, 29, 9, tzinfo=timezone.utc)
+    monkeypatch.setattr(question_repository, "utcnow", lambda: stamp)
+    token = "synthetic-unknown"
+    first_poll = True
+
+    def poll(db, settings):
+        nonlocal stamp, first_poll
+        if not first_poll:
+            # The other list takes the next turn in the shared questions/feedbacks budget.
+            stamp += BASIC_INTERVAL
+            assert reserve_list_turn(db, "zhelezoglo", "feedbacks", token, now=stamp)
+            stamp += BASIC_INTERVAL
+        first_poll = False
+        return run_immediate(sync_question_cache(db, settings, "zhelezoglo", token, force=True))
+
+    return poll
+
+
 def question_payload(answer=None):
     return {
         "id": "question-1",
@@ -58,21 +81,21 @@ def test_official_question_shape_and_validation():
     assert question_items({"data": {"questions": [raw]}, "error": False}) == [raw]
 
 
-def test_questions_upsert_and_account_isolation(monkeypatch):
+def test_questions_upsert_and_account_isolation(monkeypatch, poll_questions):
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
     with Session(engine) as db:
         db.add_all([
-            Account(id="zhelezoglo", name="Железогло", token_env="A"),
-            Account(id="darashina", name="Дарашина", token_env="B"),
-            Account(id="pobeda", name="Победа", token_env="C"),
+            Account(id="zhelezoglo", name="Тестовый", token_env="A"),
+            Account(id="darashina", name="Демо", token_env="B"),
+            Account(id="pobeda", name="Учебный", token_env="C"),
         ])
         db.commit()
         settings = Settings(_env_file=None, feedback_cache_minutes=60)
         question_source(monkeypatch, [(question_payload(), False)])
         assert run_immediate(sync_question_cache(db, settings, "pobeda", "dummy", force=True))["skipped"] is True
-        result = run_immediate(sync_question_cache(db, settings, "zhelezoglo", "dummy", force=True))
-        assert result == {"questions": 1, "changed": True, "partial": False}
+        assert poll_questions(db, settings) == {"questions": 1, "changed": True, "partial": True}
+        assert poll_questions(db, settings) == {"questions": 0, "changed": False, "partial": False}
         source = db.scalar(select(SyncState).where(SyncState.account_id == "zhelezoglo", SyncState.source == "questions"))
         assert source.status == "success"
         z = workspace_questions(db=db, account_id="zhelezoglo", answered=None, q="")
@@ -82,18 +105,20 @@ def test_questions_upsert_and_account_isolation(monkeypatch):
         item = question_payload({"text": "См. инструкцию", "createDate": "2025-01-28T08:24:37Z"})
         item.pop("wasViewed")
         question_source(monkeypatch, [(item, True)])
-        run_immediate(sync_question_cache(db, settings, "zhelezoglo", "dummy", force=True))
+        assert poll_questions(db, settings) == {"questions": 0, "changed": False, "partial": True}
+        assert poll_questions(db, settings) == {"questions": 1, "changed": True, "partial": False}
         saved = db.scalars(select(QuestionSnapshot)).all()
         assert len(saved) == 1
         assert saved[0].is_answered is True
         assert saved[0].was_viewed is False
         assert saved[0].answer_text == "См. инструкцию"
-        replay = run_immediate(sync_question_cache(db, settings, "zhelezoglo", "dummy", force=True))
+        assert poll_questions(db, settings) == {"questions": 0, "changed": False, "partial": True}
+        replay = poll_questions(db, settings)
         assert replay == {"questions": 1, "changed": False, "partial": False}
         assert workspace_questions(db=db, account_id="all", answered=False, q="")["items"] == []
 
 
-def test_sparse_and_replayed_questions_preserve_wb_answer_and_product(monkeypatch):
+def test_sparse_and_replayed_questions_preserve_wb_answer_and_product(monkeypatch, poll_questions):
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
     with Session(engine, autoflush=False) as db:
@@ -105,7 +130,8 @@ def test_sparse_and_replayed_questions_preserve_wb_answer_and_product(monkeypatc
 
         question_source(monkeypatch, incoming)
         sync = Settings(_env_file=None, feedback_cache_minutes=1)
-        assert run_immediate(sync_question_cache(db, sync, "zhelezoglo", "test", force=True))["questions"] == 1
+        assert poll_questions(db, sync) == {"questions": 1, "changed": True, "partial": True}
+        assert poll_questions(db, sync) == {"questions": 1, "changed": True, "partial": False}
         row = db.scalar(select(QuestionSnapshot))
         observed = row.last_seen_at
         older = {"id": "question-1", "wasViewed": True, "answer": {"answerText": "Старый ответ"},

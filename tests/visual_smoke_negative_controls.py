@@ -114,8 +114,8 @@ def main():
         Base.metadata.create_all(engine)
         with Session(engine) as db:
             db.add_all([
-                Account(id="zhelezoglo", name="Железогло", token_env="WB_TOKEN_ZHELEZOGLO", enabled=True),
-                Account(id="darashina", name="Дарашина", token_env="WB_TOKEN_DARASHINA", enabled=True),
+                Account(id="zhelezoglo", name="Тестовый", token_env="WB_TOKEN_ZHELEZOGLO", enabled=True),
+                Account(id="darashina", name="Демо", token_env="WB_TOKEN_DARASHINA", enabled=True),
             ])
             db.flush()
             db.add_all([
@@ -147,9 +147,9 @@ def main():
                     try:
                         with urlopen(f"{BASE}/api/health", timeout=1):
                             break
-                    except Exception:
+                    except Exception as exc:
                         if process.poll() is not None:
-                            raise RuntimeError(f"Test server exited: {log_path.read_text(encoding='utf-8')}")
+                            raise RuntimeError(f"Test server exited: {log_path.read_text(encoding='utf-8')}") from exc
                         time.sleep(0.25)
                 else:
                     raise RuntimeError(f"Test server did not start: {log_path.read_text(encoding='utf-8')}")

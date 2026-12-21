@@ -123,7 +123,7 @@ async def refresh_once(sessions, settings, collector=None, clock=None):
             message = "WB ограничил частоту запросов (429)." if code.endswith("429") else (
                 "WB отклонил доступ к данным." if code else
                 ("Обновление публичных карточек не завершено. Предыдущие данные сохранены." if job == "product_public" else
-                 "Обновление не завершено. Проверьте открытый профиль Железогло и вход в Seller."))
+                 "Обновление не завершено. Проверьте открытый профиль продавца и вход в Seller."))
             record(sessions,job,"error",clock(),error=message)
             # Public-source failure must not block independent authenticated sources.
             if job == "product_public":

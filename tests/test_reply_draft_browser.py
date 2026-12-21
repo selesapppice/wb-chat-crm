@@ -1,7 +1,6 @@
 """Exercise both reply editors in two Chromium tabs against only a temporary CRM."""
 import os
 from urllib.parse import urlsplit
-from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -60,12 +59,11 @@ def test_late_receipts_and_other_tabs_preserve_employee_draft(tmp_path, monkeypa
     assert login.status_code == 200
     cookies = [{"name": name, "value": value, "url": origin} for name, value in client.cookies.items()]
     draft_path = f"/api/workspace/drafts/{kind}/zhelezoglo/one"
-    ai_path = "/api/ai-work/draft"
     suggestion_path = "/api/workspace/reviews/zhelezoglo/one/ai-suggestion"
     second_path = draft_path.replace("/one", "/two")
     allowed_writes = {("PUT", draft_path), ("PUT", second_path),
-                      ("PUT", draft_path.replace("zhelezoglo", "darashina")), ("POST", ai_path)}
-    unexpected, errors, ai_calls, held = [], [], [], []
+                      ("PUT", draft_path.replace("zhelezoglo", "darashina"))}
+    unexpected, errors, held = [], [], []
     delay = {"path": ""}
 
     def intercept(route):
@@ -79,8 +77,6 @@ def test_late_receipts_and_other_tabs_preserve_employee_draft(tmp_path, monkeypa
                               content=req.post_data_buffer, follow_redirects=False)
         headers = dict(resp.headers)
         headers.pop("content-length", None)
-        if url.path == ai_path:
-            ai_calls.append((req.post_data_json, resp.status_code, resp.json()))
         kwargs = dict(status=resp.status_code, headers=headers, body=resp.content)
         if url.path == delay["path"] and (req.method != "GET" or url.path == suggestion_path):
             held.append((route, kwargs))
@@ -98,6 +94,10 @@ def test_late_receipts_and_other_tabs_preserve_employee_draft(tmp_path, monkeypa
         if not block.evaluate("(el) => el.open"):
             block.locator("summary").click()
         return block
+
+    def save(block):
+        expect(block.locator("[data-save-draft], [data-ai-draft]")).to_have_count(0)
+        block.locator("textarea").press("Control+s")
 
     def stored(account):
         with sessions() as db:
@@ -121,14 +121,16 @@ def test_late_receipts_and_other_tabs_preserve_employee_draft(tmp_path, monkeypa
                 left, right = editor(a), editor(b)
                 left.locator("textarea").fill("Текст до сохранения")
                 right.locator("textarea").fill("Вторая вкладка")
+                assert stored("zhelezoglo") is None
                 delay["path"] = draft_path
-                left.locator("[data-save-draft]").click()
-                expect(left.locator("[data-save-draft]")).to_be_disabled()
+                save(left)
+                expect(left.locator("[data-draft-status]")).to_contain_text("Сохраняем")
+                left.locator("textarea").press("Control+s")
                 left.locator("textarea").fill("Продолжил писать")
                 a.locator('[data-account-tab="darashina"]').click()
                 other = editor(a, "darashina")
                 other.locator("textarea").fill("В другом кабинете")
-                other.locator("[data-save-draft]").click()
+                save(other)
                 expect(other.locator("[data-draft-status]")).to_contain_text("Сохранён")
                 release()
                 expect(other.locator("textarea")).to_have_value("В другом кабинете")
@@ -136,61 +138,44 @@ def test_late_receipts_and_other_tabs_preserve_employee_draft(tmp_path, monkeypa
                 left = editor(a)
                 expect(left.locator("textarea")).to_have_value("Продолжил писать")
                 expect(left.locator("[data-draft-status]")).to_contain_text("несохранённые")
-                left.locator("[data-save-draft]").click()
+                save(left)
                 expect(left.locator("[data-draft-status]")).to_contain_text("Сохранён")
-                right.locator("[data-save-draft]").click()
+                save(right)
                 expect(right.locator("[data-draft-conflict] pre")).to_have_text("Продолжил писать")
                 expect(right.locator("textarea")).to_have_value("Вторая вкладка")
-                expect(right.locator("[data-save-draft]")).to_be_disabled()
+                right.locator("textarea").press("Control+s")
+                expect(right.locator("[data-draft-conflict] pre")).to_have_text("Продолжил писать")
                 assert stored("zhelezoglo") == "Продолжил писать"
                 right.locator("[data-keep-draft]").click()
-                right.locator("[data-save-draft]").click()
+                save(right)
                 expect(right.locator("[data-draft-status]")).to_contain_text("Сохранён")
                 assert stored("zhelezoglo") == "Вторая вкладка"
 
                 left.locator("textarea").fill("Ещё одна правка")
-                left.locator("[data-save-draft]").click()
+                save(left)
                 expect(left.locator("[data-draft-conflict] pre")).to_have_text("Вторая вкладка")
                 left.locator("[data-take-draft]").click()
                 expect(left.locator("textarea")).to_have_value("Вторая вкладка")
                 # Save a different card while the first one's receipt is in flight.
                 left.locator("textarea").fill("Сохранение первой карточки")
                 delay["path"] = draft_path
-                left.locator("[data-save-draft]").click()
+                save(left)
                 a.locator(f'[data-open-{kind}="two"]').click()
                 second = editor(a, source="two")
                 second.locator("textarea").fill("Вторая карточка")
-                second.locator("[data-save-draft]").click()
+                save(second)
                 expect(second.locator("[data-draft-status]")).to_contain_text("Сохранён")
                 release()
                 expect(second.locator("textarea")).to_have_value("Вторая карточка")
                 a.locator(f"[data-{kind}-list]").click()
                 left = editor(a)
                 expect(left.locator("textarea")).to_have_value("Сохранение первой карточки")
-                # A late AI-work response belongs to its original card and never writes an answer.
-                delay["path"] = ai_path
-                left.locator("[data-ai-draft]").click()
-                left.locator("textarea").fill("После запроса AI")
-                a.locator('[data-account-tab="darashina"]').click()
-                other = editor(a, "darashina")
-                release()
-                expect(other.locator("[data-ai-draft-status]")).to_be_hidden()
-                expect(other.locator("textarea")).to_have_value("В другом кабинете")
-                other.locator("[data-ai-draft]").click()
-                expect(other.locator("[data-ai-draft-status]")).to_contain_text("недоступен")
-                a.locator('[data-account-tab="zhelezoglo"]').click()
-                left = editor(a)
-                expect(left.locator("textarea")).to_have_value("После запроса AI")
-                left.locator("[data-ai-draft]").click()
-                expect(left.locator("[data-ai-draft-status]")).to_have_text(ai_calls[0][2]["label"])
-                expect(left.locator("textarea")).to_have_value("После запроса AI")
+                # Only manual AI preparation remains. Queue requests are not allowed by intercept().
+                expect(left.locator("[data-pult-record]")).to_have_text("Подготовить ответ с ИИ")
+                expect(left.locator("[data-ai-draft], [data-ai-draft-status]")).to_have_count(0)
                 assert stored("zhelezoglo") == "Сохранение первой карточки"
                 assert stored("darashina") == "В другом кабинете"
-                assert not ai_calls[0][2].get("text")
-                assert [(data["account_id"], data["agent"], data["source_id"], code) for data, code, _ in ai_calls] == [
-                    ("zhelezoglo", agent, "one", 200), ("darashina", agent, "one", 409), ("zhelezoglo", agent, "one", 200)]
-                assert all(UUID(data["request_id"]).version == 4 for data, _, _ in ai_calls)
-                if kind == "review":
+                if kind == "review" and left.locator("[data-load-suggestion]").count():
                     load = left.locator("[data-load-suggestion]")
                     apply = left.locator("[data-apply-suggestion]")
                     status = left.locator("[data-suggestion-status]")
@@ -214,7 +199,7 @@ def test_late_receipts_and_other_tabs_preserve_employee_draft(tmp_path, monkeypa
                     b.reload()
                     right = editor(b)
                     right.locator("textarea").fill("Сохранено в соседней вкладке")
-                    right.locator("[data-save-draft]").click()
+                    save(right)
                     expect(right.locator("[data-draft-status]")).to_contain_text("Сохранён")
                     apply.click()
                     expect(status).to_contain_text("Черновик изменился")

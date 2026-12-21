@@ -13,7 +13,8 @@ from app.models import Account, Chat, ManagerReport, ManagerReportOperation
 from app.reporting import get_report_db
 
 
-def test_periods_follow_each_fact_date_and_notes_do_not_duplicate_money(tmp_path, monkeypatch, two_synthetic_accounts):
+def test_periods_follow_each_fact_date_and_notes_do_not_duplicate_money(tmp_path, monkeypatch, two_synthetic_accounts,
+                                                                        owner_step_ready):
     engine = create_engine("sqlite:///" + (tmp_path / "period.db").as_posix())
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
@@ -76,7 +77,7 @@ def test_periods_follow_each_fact_date_and_notes_do_not_duplicate_money(tmp_path
         again = client.get(url, params=params).json()
         assert again["totals"] == summary["totals"] and again["notes"][0]["text"] == note["text"]
         assert not client.get(url, params={**params, "account_id": "darashina"}).json()["notes"]
-        assert client.post("/api/auth/users", json={"login": "anna", "display_name": "Анна", "role": "employee",
+        assert client.post("/api/auth/users", json={"login": "anna", "display_name": "Анна", "role": "employee", "permissions": ["reports", "reports.all"],
                                                     "password": "test-employee-password"}).status_code == 201
         colleague = TestClient(main.app)
         assert colleague.post("/api/auth/login", json={"login": "anna", "password": "test-employee-password"}).status_code == 200

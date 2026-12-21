@@ -1,6 +1,6 @@
 """Observed Seller fields: decimals, review codes, documents, promotions and public gallery."""
 import json
-from tests.test_seller_product_details import db, put, CATALOG, PRICES
+from tests.test_seller_product_details import db as db, put, CATALOG, PRICES
 from app.seller_product_details import seller_product_for
 from app.models import SellerProductDetail
 

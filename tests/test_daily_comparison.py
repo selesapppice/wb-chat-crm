@@ -11,12 +11,12 @@ from fastapi.testclient import TestClient
 from app import daily_reports, main, report_periods
 from app.models import (DailyReportSchedule, DailyReportSnapshot, ManagerReport, ManagerReportOperation,
                         User)
-from test_daily_reports import DAY, DUE, local_db
+from test_daily_reports import DAY, DUE, local_db as local_db
 
 
 def setup(local_db, sign_in_pilot, first_day=DAY):
     client = TestClient(main.app)
-    sign_in_pilot(client, local_db)
+    sign_in_pilot(client, local_db, "manager")
     with local_db.begin() as db:
         db.add(DailyReportSchedule(id=1, enabled=True, local_time="06:00", timezone_name="Europe/Moscow",
                                    next_day=first_day))

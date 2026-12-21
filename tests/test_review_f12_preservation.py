@@ -55,7 +55,7 @@ def test_archived_sparse_fetch_does_not_hide_earlier_parent_id():
     engine = _engine()
     try:
         with Session(engine, expire_on_commit=False) as db:
-            db.add(Account(id="darashina", name="Дарашина", token_env="D"))
+            db.add(Account(id="darashina", name="Демо", token_env="D"))
             review = ReviewSnapshot(account_id="darashina", feedback_id="feedback-1")
             db.add(review)
             initial = utcnow() - timedelta(days=1)
@@ -98,7 +98,7 @@ def test_f12_projection_survives_both_sync_orders_without_stale_status(monkeypat
     engine = _engine()
     try:
         with Session(engine, expire_on_commit=False) as db:
-            db.add(Account(id="zhelezoglo", name="Железогло", token_env="Z", enabled=True))
+            db.add(Account(id="zhelezoglo", name="Тестовый", token_env="Z", enabled=True))
             db.commit()
             old_observation = utcnow() - timedelta(days=1)
             if internal_first:
@@ -140,8 +140,8 @@ def test_backfill_is_account_scoped_idempotent_and_does_not_change_live_status()
     try:
         with Session(engine, expire_on_commit=False) as db:
             db.add_all([
-                Account(id="zhelezoglo", name="Железогло", token_env="Z", enabled=True),
-                Account(id="darashina", name="Дарашина", token_env="D", enabled=True),
+                Account(id="zhelezoglo", name="Тестовый", token_env="Z", enabled=True),
+                Account(id="darashina", name="Демо", token_env="D", enabled=True),
             ])
             db.flush()
             db.add_all([

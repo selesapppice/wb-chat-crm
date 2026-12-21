@@ -21,8 +21,8 @@ def test_all_chat_pages_and_older_messages_are_available_without_overlap(tmp_pat
     timestamp = datetime(2026, 12, 5, 12)
     with sessions.begin() as db:
         db.add_all([
-            Account(id="zhelezoglo", name="Железогло", token_env="TEST_ONLY_A"),
-            Account(id="darashina", name="Дарашина", token_env="TEST_ONLY_B"),
+            Account(id="zhelezoglo", name="Тестовый", token_env="TEST_ONLY_A"),
+            Account(id="darashina", name="Демо", token_env="TEST_ONLY_B"),
         ])
         db.flush()
         db.execute(Chat.__table__.insert(), [

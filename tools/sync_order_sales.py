@@ -190,7 +190,7 @@ class _Parser(argparse.ArgumentParser):
 
 
 def main(argv=None):
-    parser = _Parser(description="Получить детализацию отчёта WB по Железогло за указанный период.")
+    parser = _Parser(description="Получить детализацию отчёта WB по кабинету за указанный период.")
     parser.add_argument("--date-from", required=True, metavar="YYYY-MM-DD")
     parser.add_argument("--date-to", required=True, metavar="YYYY-MM-DD")
     parser.add_argument("--rrd-id", type=int, default=0, help="Номер продолжения из next_rrd_id")

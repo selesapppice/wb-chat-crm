@@ -10,11 +10,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
+from read_cabinet_fixture import bind_fixture, fixture_token_for
 from app import case_services, infrastructure, main, services
 from app.account_registry import registered_account_id
 from app.config import Settings
 from app.database import Base
-from app.models import Account, CabinetRegistration, ChatReadCoverageStart, InternalWbAccountBinding, ProductSnapshot, SyncLog, SyncState
+from app.models import Account, CabinetRegistration, ChatReadCoverageStart, InternalWbAccountBinding, ProductSnapshot, ReviewSnapshot, SyncLog, SyncState
 from app.secret_store import TokenStoreError
 from app.source_status import source_panel
 from app.reporting import get_report_db
@@ -39,7 +40,7 @@ def local(tmp_path, monkeypatch):
     sessions = sessionmaker(bind=engine, expire_on_commit=False)
     config = Settings(_env_file=None, app_mode="live", database_url="sqlite://", active_accounts="zhelezoglo,darashina",
                       backup_enabled=False, backup_directory=str(tmp_path), enable_internal_wb_capture=True,
-                      wb_token_zhelezoglo="legacy-z", wb_token_darashina="legacy-d")
+                      wb_token_zhelezoglo=fixture_token_for("zhelezoglo"), wb_token_darashina=fixture_token_for("darashina"))
     secrets = {CAB: jwt()}
     monkeypatch.setattr(services, "load_token", secrets.get)
     monkeypatch.setattr(main, "SessionLocal", sessions)
@@ -50,6 +51,8 @@ def local(tmp_path, monkeypatch):
                     Account(id="orphan", name="Вне реестра", token_env="TEST"),
                     Account(id=CAB, name="Новый кабинет", token_env="")])
         db.flush()
+        bind_fixture(db, "zhelezoglo")
+        bind_fixture(db, "darashina")
         db.add(CabinetRegistration(account_id=CAB, supplier_id=str(SID)))
     yield sessions, config, secrets
     engine.dispose()
@@ -73,6 +76,75 @@ def test_stored_token_is_rechecked_before_use(local, monkeypatch):
     monkeypatch.setattr(services, "load_token", unreadable)
     cred = services.account_credential(settings, CAB)
     assert (cred.token, cred.stored, cred.state) == ("", None, "unreadable")
+
+
+@pytest.mark.parametrize("source", ["feedback_links", "feedback_archive"])
+def test_review_readers_respect_registered_and_disabled_accounts(local, monkeypatch, source):
+    from app import communication_quota, wb_case_client
+    from app.source_status import sync_one_official_source
+
+    sessions, config, secrets = local
+    calls = []
+
+    class Client:
+        def __init__(self, token, *_args):
+            assert token == secrets[CAB]
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            pass
+
+        async def get_feedback(self, target, *, retry):
+            calls.append(("detail", target, retry))
+            return {"data": {"id": target, "parentFeedbackId": "parent", "text": "Updated",
+                             "productValuation": 5, "productDetails": {"nmId": 123}}}
+
+        async def list_archived_feedback_page(self, **params):
+            calls.append(("archive", params))
+            return [{"id": "archived", "text": "Old", "productValuation": 4}]
+
+    monkeypatch.setattr(wb_case_client, "WBCaseClient", Client)
+    monkeypatch.setattr(wb_case_client, "basic_wb_token", lambda _token: False)
+    monkeypatch.setattr(communication_quota, "basic_wb_token", lambda _token: False)
+    with sessions.begin() as db:
+        db.add(ReviewSnapshot(account_id=CAB, feedback_id="parent", nm_id="123",
+                              raw_json=json.dumps({"id": "parent", "childFeedbackId": "child"})))
+    with sessions() as db:
+        result = asyncio.run(sync_one_official_source(db, config, CAB, secrets[CAB], source))
+        assert not result.get("skipped") and len(calls) == 1
+        expected = "child" if source == "feedback_links" else "archived"
+        assert db.scalar(select(ReviewSnapshot.id).where(ReviewSnapshot.account_id == CAB,
+                                                         ReviewSnapshot.feedback_id == expected))
+        db.get(Account, CAB).enabled = False
+        db.get(Account, "zhelezoglo").enabled = False
+        db.commit()
+        for account_id in (CAB, "orphan", "zhelezoglo"):
+            result = asyncio.run(sync_one_official_source(db, config, account_id, secrets[CAB], source))
+            assert result["skipped"]
+        assert len(calls) == 1
+
+
+@pytest.mark.parametrize("source", ["feedback_links", "feedback_archive"])
+def test_registered_review_readers_observe_shared_rate_limit(local, monkeypatch, source):
+    from app import wb_case_client
+    from app.source_status import sync_one_official_source
+
+    sessions, config, secrets = local
+
+    class ForbiddenClient:
+        def __init__(self, *_args):
+            pytest.fail("A shared 429 pause must prevent a WB request")
+
+    monkeypatch.setattr(wb_case_client, "WBCaseClient", ForbiddenClient)
+    with sessions.begin() as db:
+        db.add(SyncState(account_id=CAB, source="questions", status="error",
+                         last_sync_at=datetime.now(timezone.utc), last_error="HTTP 429"))
+    with sessions() as db:
+        result = asyncio.run(sync_one_official_source(db, config, CAB, secrets[CAB], source))
+        assert result["skipped"]
+        assert not db.scalar(select(SyncState.id).where(SyncState.account_id == CAB, SyncState.source == source))
 
 
 @pytest.mark.parametrize(("loop", "worker"), [("background_sync_loop", "run_sync"), ("background_case_sync_loop", "run_case_sync")])
@@ -256,6 +328,8 @@ def test_source_and_technical_panels_require_current_profile_confirmation_and_ow
 
     try:
         sign_in_pilot(client, sessions, "manager")
+        assert client.put(profile_url, json={"profile_id": "first", "version": 0}).status_code == 403
+        sign_in_pilot(client, sessions, "owner")
         # A historical binding alone proves neither the selected browser nor an active collector.
         with sessions.begin() as db:
             db.add(InternalWbAccountBinding(account_id=CAB, supplier_id=str(SID)))

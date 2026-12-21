@@ -35,8 +35,8 @@ def test_reply_template_scopes_permissions_and_idempotency(tmp_path, monkeypatch
     try:
         with sessions() as db:
             db.add_all([
-                Account(id="zhelezoglo", name="Железогло", token_env="TEST_Z"),
-                Account(id="darashina", name="Дарашина", token_env="TEST_D"),
+                Account(id="zhelezoglo", name="Тестовый", token_env="TEST_Z"),
+                Account(id="darashina", name="Демо", token_env="TEST_D"),
             ])
             db.commit()
 

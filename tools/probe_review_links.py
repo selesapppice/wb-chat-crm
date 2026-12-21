@@ -1,4 +1,4 @@
-"""Read review navigation labels and paths in the open Железогло seller tab."""
+"""Read review navigation labels and paths in the open pilot seller tab."""
 
 import asyncio
 from urllib.parse import urlsplit

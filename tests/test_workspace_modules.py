@@ -22,8 +22,8 @@ def test_workspace_meta_unread_badges_are_scoped_and_ignore_demo_in_live(monkeyp
     monkeypatch.setattr("app.workspace_modules.get_settings", lambda: SimpleNamespace(demo_mode=False))
     with memory_session() as db:
         db.add_all([
-            Account(id="zhelezoglo", name="Железогло", token_env="A"),
-            Account(id="darashina", name="Дарашина", token_env="B"),
+            Account(id="zhelezoglo", name="Тестовый", token_env="A"),
+            Account(id="darashina", name="Демо", token_env="B"),
         ])
         db.flush()
         db.add_all([
@@ -38,7 +38,7 @@ def test_workspace_meta_unread_badges_are_scoped_and_ignore_demo_in_live(monkeyp
 
 def test_seller_feedback_f_g_counts_saved_unique_reviews_only():
     with memory_session() as db:
-        db.add(Account(id="zhelezoglo", name="Железогло", token_env="A"))
+        db.add(Account(id="zhelezoglo", name="Тестовый", token_env="A"))
         db.add_all([
             ReviewSnapshot(account_id="zhelezoglo", feedback_id="f1", rid="same", nm_id="123", rating=5,
                            raw_json=json.dumps({"valuation": 5, "productInfo": {"name": "Блендер", "category": "Для кухни"}, "feedbackInfo": {"excludedFromRating": []}})),
@@ -62,9 +62,9 @@ def test_seller_feedback_f_g_counts_saved_unique_reviews_only():
 def test_workspace_review_links_require_same_account_and_exact_rid():
     with memory_session() as db:
         db.add_all([
-            Account(id="zhelezoglo", name="Железогло", token_env="A"),
-            Account(id="darashina", name="Дарашина", token_env="B"),
-            Account(id="pobeda", name="Победа", token_env="C"),
+            Account(id="zhelezoglo", name="Тестовый", token_env="A"),
+            Account(id="darashina", name="Демо", token_env="B"),
+            Account(id="pobeda", name="Учебный", token_env="C"),
         ])
         db.flush()
         first = Chat(account_id="zhelezoglo", wb_chat_id="same-chat", buyer_name="Первый")
@@ -112,7 +112,7 @@ def test_workspace_review_links_require_same_account_and_exact_rid():
 
 def test_workspace_returns_distinguish_claim_from_historical_fact():
     with memory_session() as db:
-        db.add(Account(id="darashina", name="Дарашина", token_env="B"))
+        db.add(Account(id="darashina", name="Демо", token_env="B"))
         db.flush()
         chat = Chat(account_id="darashina", wb_chat_id="chat-1")
         db.add(chat)
@@ -154,16 +154,16 @@ def test_workspace_returns_distinguish_claim_from_historical_fact():
 def test_order_feed_is_scoped_and_exposes_only_verified_fields():
     with memory_session() as db:
         db.add_all([
-            Account(id="zhelezoglo", name="Железогло", token_env="A"),
-            Account(id="darashina", name="Дарашина", token_env="B"),
-            Account(id="pobeda", name="Победа", token_env="C"),
+            Account(id="zhelezoglo", name="Тестовый", token_env="A"),
+            Account(id="darashina", name="Демо", token_env="B"),
+            Account(id="pobeda", name="Учебный", token_env="C"),
         ])
         db.flush()
         db.add_all([
             OrderFeedSnapshot(account_id="zhelezoglo", feed_order_id="o-z", product_name="Лампа", seller_price_raw=12345, status_raw="returnDefective"),
             OrderFeedSnapshot(account_id="darashina", feed_order_id="o-d", product_name="Дрель", vendor_code="D-1", status_raw="return"),
             OrderFeedSnapshot(account_id="darashina", feed_order_id="o-d2", status_raw="cancel", cancel_type_raw="receipt"),
-            OrderFeedSnapshot(account_id="pobeda", feed_order_id="o-p", product_name="Победа"),
+            OrderFeedSnapshot(account_id="pobeda", feed_order_id="o-p", product_name="Учебный"),
             OfficialOrderFeedSnapshot(account_id="darashina", srid="official-d", nm_id="123", status="buyout", seller_price=1500),
             OfficialOrderFeedSnapshot(account_id="pobeda", srid="official-p", nm_id="999"),
             ItemRatingSnapshot(account_id="darashina", nm_id="123", feedback_rating=4.2, feedback_count=42, period_start="2026-11-01", period_end="2026-12-01"),

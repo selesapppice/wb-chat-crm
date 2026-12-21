@@ -28,7 +28,7 @@ def test_ai_workspaces_global_pause_policies_work_and_conflicts():
                                      for a in AGENTS} for c in cabinets}}
     snapshot = {"agents": [{"id": a, "name": n} for a, n in AGENTS.items()],
                 "global": {**dict.fromkeys(AGENTS, True), "all": False}, "connected": False,
-                "editable": True, "accounts": cabinets, "revisions": {key: 6}, "unavailable_policy": policy,
+                "editable": True, "signed_in": True, "accounts": cabinets, "revisions": {key: 6}, "unavailable_policy": policy,
                 "history": [{"scope": "global", "agent": "question_answers", "event_type": "unavailable_policy",
                              "actor_name": "Сотрудник", "before_mode": None, "after_mode": "pause",
                              "changed_at": "2026-07-01T10:00:00"}]}
@@ -37,8 +37,12 @@ def test_ai_workspaces_global_pause_policies_work_and_conflicts():
             "href": f"/workspace?section=questions&account_id={cab}&question_id=sample"}
     writes, errors, queue_reads = [], [], []
     env = Environment(loader=FileSystemLoader(ROOT / "app/templates"), autoescape=select_autoescape(("html",)))
-    chat_page = env.get_template("index.html").render(local_state_scope="user-7", request=signed_in_request("user-7"), operation_types={},
-                url_for=lambda _, path: "/static/" + path)
+    request = signed_in_request()
+    request["state"]["settings_view"] = True
+    settings_page = env.get_template("index.html").render(
+        local_state_scope="user-1", request=request, operation_types={},
+        allowed=["chats", "questions", "reviews", "returns"], url_for=lambda _, path: "/static/" + path,
+    )
 
     def serve(route):
         req, url = route.request, urlsplit(route.request.url)
@@ -66,8 +70,9 @@ def test_ai_workspaces_global_pause_policies_work_and_conflicts():
         if method == "GET":
             if path == "/workspace":
                 return route.fulfill(content_type="text/html; charset=utf-8", body=workspace_page(ROOT))
-            if path == "/":
-                return route.fulfill(content_type="text/html; charset=utf-8", body=chat_page)
+            if path == "/" and req.frame.parent_frame is not None and parse_qs(url.query) == {
+                    "settings": ["ai"], "from_workspace": ["1"], "account_id": [cab]}:
+                return route.fulfill(content_type="text/html; charset=utf-8", body=settings_page)
             if path.startswith("/static/"):
                 return route.fulfill(path=ROOT / "app/static" / Path(path).name)
             if path == "/favicon.ico":
@@ -83,8 +88,6 @@ def test_ai_workspaces_global_pause_policies_work_and_conflicts():
                 return route.fulfill(json={"accounts": cabinets, "mode": "live", "sources": []})
             if path == "/api/developer/status":
                 return route.fulfill(json={"unlocked": False})
-            if path == "/api/chats":
-                return route.fulfill(json={"chats": [], "total": 0})
             if path in {"/api/workspace/" + s for s in ("reviews","questions","returns","review-products","question-products")}:
                 return route.fulfill(json={"items": [], "history": [], "available": True, "page": 1, "total": 0,
                                            "pages": 1,"status_options": []})
@@ -95,7 +98,7 @@ def test_ai_workspaces_global_pause_policies_work_and_conflicts():
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        page = browser.new_page(viewport={"width": 1240, "height": 850})
+        page = browser.new_page(viewport={"width": 1240, "height": 850}, service_workers="block")
         page.set_default_timeout(5000)
         page.on("pageerror", lambda exc: errors.append(str(exc)))
         page.route("**/*", serve)
@@ -127,7 +130,7 @@ def test_ai_workspaces_global_pause_policies_work_and_conflicts():
         expect(quick.locator("[data-quick-agent=question_answers]")).to_be_checked()
         quick.get_by_role("link", name="Все настройки AI").click()
 
-        full = page.locator("#aiSettingsContent")
+        full = page.frame_locator("#workspaceSettings.ready iframe").locator("#aiSettingsContent")
         expect(full.locator("#aiAccountSelect")).to_have_value(cab)
         expect(full.locator(".ai-connection")).to_contain_text("Общая пауза")
         expect(full.get_by_text("Передано сотруднику", exact=False)).to_be_visible()
@@ -152,12 +155,14 @@ def test_ai_workspaces_global_pause_policies_work_and_conflicts():
         expect(full.locator(".ai-history-row")).to_contain_text("Не задано → Приостановить")
         expect(full.locator(".ai-history-row")).to_contain_text("13:00")
         # A future confirmed connection and a viewer without write access have distinct states.
-        snapshot.update(connected=True, editable=False)
+        snapshot.update(connected=True, editable=False, signed_in=False)
         snapshot["global"]["all"] = True
         cabinets[1]["effective_by_settings"]["question_answers"] = True
         cabinets[1]["operational"]["question_answers"] = True
         reads = len(queue_reads)
         page.reload()
+        quick.locator("summary").click()
+        quick.get_by_role("link", name="Все настройки AI").click()
         expect(full.locator(".ai-connection")).to_contain_text("Исполнитель AI подключён")
         expect(full.get_by_text("Разрешено · исполнитель подключён")).to_be_visible()
         expect(full.locator("[data-ai-toggle]").first).to_be_disabled()
@@ -167,7 +172,7 @@ def test_ai_workspaces_global_pause_policies_work_and_conflicts():
     assert not errors, errors
 
 
-def test_employee_uses_real_cabinet_policy_and_resolves_local_handoff(tmp_path, monkeypatch):
+def test_employee_uses_real_cabinet_policy_and_resolves_local_handoff(tmp_path, monkeypatch, owner_step_ready):
     pytest.importorskip("playwright")
     from fastapi.testclient import TestClient
     from playwright.sync_api import expect, sync_playwright
@@ -176,7 +181,7 @@ def test_employee_uses_real_cabinet_policy_and_resolves_local_handoff(tmp_path, 
     from app import main
     from app.ai_settings import get_ai_db
     from app.database import Base
-    from app.models import Account, User
+    from app.models import Account, CrmOwner, User
     from app.question_repository import QuestionSnapshot
     from app.user_auth import AUTH_COOKIE, issue_session
     from app.workspace_modules import get_workspace_db
@@ -187,10 +192,14 @@ def test_employee_uses_real_cabinet_policy_and_resolves_local_handoff(tmp_path, 
     factory = sessionmaker(bind=engine)
     with factory.begin() as db:
         db.add(Account(id=account, name="Кабинет Б", token_env="TEST_UNUSED"))
+        owner = User(id=1, login="fixture-owner", display_name="Владелец", role="manager",
+                     password_hash="unused", password_salt="unused")
         user = User(id=3, login="fixture-worker", display_name="Сотрудник", role="employee",
                     password_hash="unused", password_salt="unused")
-        db.add(user)
+        db.add_all([owner, user])
         db.flush()
+        db.add(CrmOwner(singleton=1, user_id=1, claimed_via="first_setup"))
+        owner_token = issue_session(db, owner)
         token = issue_session(db, user)
         db.add(QuestionSnapshot(account_id=account, question_id="Q-1", text="Тестовый вопрос"))
     def database():
@@ -201,9 +210,19 @@ def test_employee_uses_real_cabinet_policy_and_resolves_local_handoff(tmp_path, 
     monkeypatch.setattr(main, "auth_session_factory", factory)
     client = TestClient(main.app)
     client.cookies.set(AUTH_COOKIE, token)
+    admin = TestClient(main.app)
+    admin.cookies.set(AUTH_COOKIE, owner_token)
+    # Shared AI settings belong to the owner; the employee cannot change them.
+    assert client.patch("/api/ai-settings", json={"scope": "global", "agent": "all", "enabled": True}).status_code == 403
     for flag in ["all", agent]:
-        r = client.patch("/api/ai-settings", json={"scope": "global", "agent": flag, "enabled": True})
+        r = admin.patch("/api/ai-settings", json={"scope": "global", "agent": flag, "enabled": True})
         assert r.is_success, r.text
+        r = admin.patch("/api/ai-settings", json={"scope": "account", "account_id": account,
+                                                   "agent": flag, "enabled": True})
+        assert r.is_success, r.text
+    handoff = {"scope": "global", "agent": agent, "mode": "handoff", "expected_revision": 0}
+    assert client.patch("/api/ai-settings/unavailable", json=handoff).status_code == 403
+    assert admin.patch("/api/ai-settings/unavailable", json=handoff).is_success
     errors = []
     def local(route):
         req, url = route.request, urlsplit(route.request.url)
@@ -217,14 +236,23 @@ def test_employee_uses_real_cabinet_policy_and_resolves_local_handoff(tmp_path, 
         if req.method != "GET" and not url.path.startswith(("/api/ai-settings", "/api/ai-work/")):
             errors.append((req.method, url.path))
             return route.abort()
-        r = client.request(req.method, url.path + "?" + url.query, json=req.post_data_json if req.post_data else None)
+        # Playwright routing strips Fetch Metadata. Reproduce it for the same-origin
+        # settings frame only, as the browser does in test_settings_from_workspace.
+        headers = {}
+        if url.path == "/" and req.method == "GET" and req.is_navigation_request():
+            parent = req.frame.parent_frame
+            assert parent is not None and urlsplit(parent.url).netloc == url.netloc
+            assert parse_qs(url.query) == {"settings": ["ai"], "from_workspace": ["1"], "account_id": [account]}
+            headers = {"Sec-Fetch-Dest": "iframe", "Sec-Fetch-Site": "same-origin"}
+        r = client.request(req.method, url.path + "?" + url.query, headers=headers,
+                           json=req.post_data_json if req.post_data else None)
         if not r.is_success:
             errors.append((r.status_code, url.path))
         route.fulfill(status=r.status_code, content_type=r.headers.get("content-type"), body=r.content)
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
-            page = browser.new_page()
+            page = browser.new_page(service_workers="block")
             page.set_default_timeout(5000)
             page.route("**/*", local)
             page.on("pageerror", lambda e: errors.append(str(e)))
@@ -232,18 +260,21 @@ def test_employee_uses_real_cabinet_policy_and_resolves_local_handoff(tmp_path, 
             quick = page.locator("#quickAI")
             quick.locator("summary").click()
             for flag in ("all", agent):
-                quick.locator(f"[data-quick-agent={flag}]").check()
-                expect(quick.locator("#quickAIStatus")).to_contain_text("сохранена")
+                expect(quick.locator(f"[data-quick-agent={flag}]")).to_be_checked()
+                expect(quick.locator(f"[data-quick-agent={flag}]")).to_be_disabled()
+            expect(quick.locator("#quickAIStatus")).to_contain_text("Только просмотр")
             expect(quick).to_contain_text("Разрешено в настройках · нет подключения")
             quick.get_by_role("link").click()
-            panel = page.locator("#aiSettingsContent")
+            panel = page.frame_locator("#workspaceSettings.ready iframe").locator("#aiSettingsContent")
             expect(panel.locator("#aiAccountSelect")).to_have_value(account)
+            expect(panel).to_contain_text("Общие настройки AI меняет только владелец CRM.")
             panel.get_by_text("При недоступности AI", exact=True).click()
             global_rule = panel.get_by_role("combobox", name="Ответы на вопросы · Все кабинеты")
-            global_rule.select_option("handoff")
+            expect(global_rule).to_be_disabled()
             expect(panel.get_by_text("По общему правилу · Передать сотруднику")).to_be_visible()
             requested = client.post("/api/ai-work/draft", json={
                 "account_id": account, "agent": agent, "source_id": "Q-1"})
+            assert requested.status_code == 200, requested.text
             assert requested.json()["status"] == "needs_employee"
             work = panel.locator("#aiLocalWork")
             work.get_by_role("button", name="Обновить список").click()
@@ -254,7 +285,10 @@ def test_employee_uses_real_cabinet_policy_and_resolves_local_handoff(tmp_path, 
             expect(work).to_contain_text("Задача закрыта в CRM")
             work.get_by_role("combobox").select_option("resolved")
             expect(work).to_contain_text("Локальная задача закрыта сотрудником")
+            expect(link).to_have_attribute("target", "_top")
             link.click()
+            page.wait_for_url(lambda url: parse_qs(urlsplit(url).query).get("question_id") == ["Q-1"])
+            expect(page.locator("#workspaceSettings[open]")).to_have_count(0)
             expect(page.locator("#content")).to_contain_text("Тестовый вопрос")
             browser.close()
         result = client.get("/api/ai-work", params={"account_id": account, "state": "resolved"}).json()
@@ -262,4 +296,5 @@ def test_employee_uses_real_cabinet_policy_and_resolves_local_handoff(tmp_path, 
         assert not errors, errors
     finally:
         client.close()
+        admin.close()
         engine.dispose()

@@ -1,6 +1,7 @@
 """Offline replay of chat media in a single synthetic cabinet."""
 import asyncio
 import json
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -11,7 +12,8 @@ from app import services
 from app.config import Settings
 from app.customer_media import fill_missing_media, message_attachments
 from app.database import Base
-from app.models import Account, Chat, Message, SyncState, utcnow
+from read_cabinet_fixture import bind_fixture, fixture_token_for
+from app.models import Account, Chat, ChatReadCoverageStart, Message, SyncState, utcnow
 from app.wb_client import EventPage
 
 
@@ -29,12 +31,14 @@ def event(*images, **values):
 @pytest.fixture
 def pilot(monkeypatch):
     config = Settings(_env_file=None, app_mode="live", active_accounts=ACCOUNT, backup_enabled=False,
-                      database_url="sqlite://", wb_token_zhelezoglo="fake")
+                      database_url="sqlite://", wb_token_zhelezoglo=fixture_token_for(ACCOUNT))
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
     sessions = sessionmaker(engine, autoflush=False, expire_on_commit=False)
     with sessions.begin() as db:
+        bind_fixture(db, ACCOUNT)
         db.add(Account(id=ACCOUNT, name="Пилот", token_env="TEST", sync_cursor="begin"))
+        db.add(ChatReadCoverageStart(account_id=ACCOUNT, started_at=datetime(2023,1,1,tzinfo=timezone.utc)))
         db.add_all(Chat(account_id=ACCOUNT, wb_chat_id=key) for key in ("a", "b"))
         db.add(SyncState(account_id=ACCOUNT, source="chat_snapshot", last_sync_at=utcnow(), status="success"))
     state = SimpleNamespace(db=sessions, pages=[], cursors=[])

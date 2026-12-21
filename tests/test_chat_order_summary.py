@@ -175,7 +175,10 @@ def test_compact_summary_clicks_and_narrow_layout(summary_db, monkeypatch, sign_
                 for action in ("#orderButton", "#reportButton", "#askProductAI"):
                     bounds = page.locator(action).bounding_box()
                     assert head["x"] - 1 <= bounds["x"] and bounds["x"] + bounds["width"] <= min(width, head["x"] + head["width"]) + 1
-                for button, tab in [(order, "order"), (claim, "return"), (review, "review")]:
+                expect(order).to_be_hidden()
+                order_action = page.locator("#orderButton")
+                expect(order_action).to_have_attribute("aria-describedby", "headerOrder")
+                for button, tab in [(order_action, "order"), (claim, "return"), (review, "review")]:
                     bounds = button.bounding_box()
                     assert 0 <= bounds["x"] and bounds["x"] + bounds["width"] <= width + 1
                     assert button.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1")
@@ -194,7 +197,6 @@ def test_compact_summary_clicks_and_narrow_layout(summary_db, monkeypatch, sign_
                     page.locator('[data-close="orderDrawer"]').first.click()
                 expect(page.locator("#messages")).to_be_visible()
             page.goto(origin + "/?account_id=darashina&chat_id=2")
-            page.locator('[data-chat-id="2"]').click()
             expect(order).to_contain_text("Товар Второй")
             review.click()
             next_href = page.locator('[data-order-panel="review"] [data-review-links] a').get_attribute("href")
@@ -207,7 +209,6 @@ def test_compact_summary_clicks_and_narrow_layout(summary_db, monkeypatch, sign_
                 for model in (ReturnSnapshot, ReviewSnapshot):
                     db.query(model).filter_by(account_id="zhelezoglo").update({"rid":"different"})
             page.goto(origin + "/?account_id=zhelezoglo&chat_id=1")
-            page.locator('[data-chat-id="1"]').click()
             expect(order).to_contain_text("Товар Первый")
             expect(review).to_contain_text("Пока не привязан")
             expect(claim).to_contain_text("Нет совпадения по заказу")

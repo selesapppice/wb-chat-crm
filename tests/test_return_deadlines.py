@@ -145,6 +145,8 @@ def test_threshold_is_shared_persistent_and_manager_only(crm, sign_in_pilot):
     update = {"minutes": 10, "revision": 0}
     assert boss.put(API, json=update).status_code == 401
     sign_in_pilot(boss, sessions, "manager")
+    assert boss.put(API, json=update).status_code == 403
+    sign_in_pilot(boss, sessions, "owner")
     assert boss.post("/api/auth/users", json={"login": "worker", "display_name": "Сотрудник", "role": "employee",
                                              "password": "offline-test-worker"}).status_code == 201
     worker = TestClient(main.app, base_url=ORIGIN)
@@ -178,7 +180,7 @@ def test_browser_timer_changes_without_reload_and_clears_after_closure(crm, sign
     from playwright.sync_api import expect, sync_playwright
 
     client, sessions = crm
-    cookie = sign_in_pilot(client, sessions, "manager")
+    cookie = sign_in_pilot(client, sessions, "owner")
     errors = []
 
     def local(route):
@@ -249,7 +251,7 @@ def test_browser_timer_changes_without_reload_and_clears_after_closure(crm, sign
         expect(clock).to_have_count(0)
         page.set_viewport_size({"width": 390, "height": 844})
         page.goto(ORIGIN + "/?account_id=darashina&chat_id=2")
-        page.locator('[data-chat-id="2"]').click()
+        expect(page.locator("#headerReturn")).to_be_visible()
         page.locator("#headerReturn").click()
         expect(page.locator("[data-return-deadline-card].return-deadline-soon")).to_be_visible()
         expect(clock).to_have_text("00:00:30")

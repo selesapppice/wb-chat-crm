@@ -1,4 +1,4 @@
-"""Read order-feed navigation labels in a temporary Железогло seller tab."""
+"""Read order-feed navigation labels in a temporary pilot seller tab."""
 
 import asyncio
 import os

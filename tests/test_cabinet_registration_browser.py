@@ -10,14 +10,14 @@ from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 
 from app import main, secret_store, services, workspace_modules
-from app.config import Settings
+from app.config import Settings, get_settings
 from app.database import Base
-from app.models import Account, CabinetRegistration, InternalWbAccountBinding, User
+from app.models import Account, CabinetRegistration, CrmOwner, InternalWbAccountBinding, User
 from app.user_auth import AUTH_COOKIE, issue_session
 from app.workspace_modules import get_workspace_db
 
 
-def test_manager_registers_a_cabinet_without_a_token_or_switching_context(tmp_path, monkeypatch):
+def test_manager_registers_a_cabinet_without_a_token_or_switching_context(tmp_path, monkeypatch, owner_step_ready):
     pytest.importorskip("playwright")
     from playwright.sync_api import expect, sync_playwright
 
@@ -29,11 +29,14 @@ def test_manager_registers_a_cabinet_without_a_token_or_switching_context(tmp_pa
     cookies = {}
     with sessions.begin() as db:
         db.add(Account(id="zhelezoglo", name="Первый кабинет", token_env="TEST", enabled=True))
-        for role in ("employee", "manager"):
-            user = User(login=role, display_name=role, role=role, active=True, password_salt="-", password_hash="-")
+        for role in ("employee", "manager", "deputy"):
+            user = User(login=role, display_name=role, role="manager" if role == "deputy" else role,
+                        active=True, password_salt="-", password_hash="-")
             db.add(user)
             db.flush()
             cookies[role] = issue_session(db, user)
+            if role == "manager":  # The CRM owner; "deputy" is a manager account without ownership.
+                db.add(CrmOwner(singleton=1, user_id=user.id, claimed_via="first_setup"))
 
     def database():
         with sessions() as db:
@@ -94,6 +97,11 @@ def test_manager_registers_a_cabinet_without_a_token_or_switching_context(tmp_pa
         page = open_page(manager, "/?settings=integrations")
         employee = open_page(signed("employee"), "/?settings=integrations")
         expect(employee.locator("[data-token-account]")).to_have_count(1)
+        deputy = open_page(signed("deputy"), "/?settings=integrations")
+        expect(deputy.locator("[data-token-account]")).to_have_count(1)
+        expect(deputy.locator("#cabinetRegistrationForm")).to_have_count(0)
+        expect(deputy.locator("[data-profile-form]")).to_have_count(0)
+        deputy.context.close()
         original = page.locator('[data-account-tab="zhelezoglo"]')
         expect(original).to_have_attribute("aria-selected", "true")
         form = page.locator("#cabinetRegistrationForm")
@@ -176,3 +184,113 @@ def test_manager_registers_a_cabinet_without_a_token_or_switching_context(tmp_pa
         assert [method for method, _ in writes] == ["POST", "PUT", "PUT", "PUT"] and not errors
         browser.close()
     engine.dispose()
+
+
+def test_manager_controls_server_actions_per_cabinet_in_browser(tmp_path, monkeypatch, owner_step_ready):
+    pytest.importorskip("playwright")
+    from playwright.sync_api import expect, sync_playwright
+
+    origin = "http://127.0.0.1:8137"
+    url = f"sqlite:///{tmp_path / 'permissions.sqlite3'}"
+    engine = create_engine(url, connect_args={"check_same_thread": False})
+    Base.metadata.create_all(engine)
+    sessions = sessionmaker(engine, expire_on_commit=False)
+    cookies = {}
+    with sessions.begin() as db:
+        db.add_all([Account(id="zhelezoglo", name="Первый", token_env="A"),
+                    Account(id="darashina", name="Второй", token_env="B")])
+        for role in ("employee", "manager", "deputy"):
+            user = User(login=role, display_name=role, role="manager" if role == "deputy" else role,
+                        active=True, password_salt="-", password_hash="-")
+            db.add(user)
+            db.flush()
+            cookies[role] = issue_session(db, user)
+            if role == "manager":  # The CRM owner; "deputy" is a manager account without ownership.
+                db.add(CrmOwner(singleton=1, user_id=user.id, claimed_via="first_setup"))
+
+    def database():
+        with sessions() as db:
+            yield db
+
+    for dependency in (main.get_db, get_workspace_db):
+        monkeypatch.setitem(main.app.dependency_overrides, dependency, database)
+    settings = Settings(_env_file=None, app_mode="demo", database_url=url, public_origin="https://crm.example.test")
+    monkeypatch.setattr(get_settings(), "public_origin", settings.public_origin)
+    monkeypatch.setattr(main, "auth_session_factory", sessions)
+    monkeypatch.setattr(main, "settings", settings)
+    monkeypatch.setattr(workspace_modules, "get_settings", lambda: settings)
+    monkeypatch.setattr(main, "account_token", lambda *_: "")
+    monkeypatch.setattr(services, "account_token", lambda *_: "")
+    client = TestClient(main.app, base_url=origin)
+    writes, errors = [], []
+
+    def serve(route):
+        req, parts = route.request, urlsplit(route.request.url)
+        if parts.netloc != urlsplit(origin).netloc:
+            errors.append(("external", parts.hostname))
+            return route.abort()
+        if req.method != "GET":
+            writes.append((req.method, parts.path))
+            if not (req.method == "PUT" and "/write-permissions/" in parts.path):
+                return route.abort()
+        if parts.path == "/api/infrastructure/notice":
+            return route.fulfill(json={"active_count": 0})
+        client.cookies.clear()
+        response = client.request(req.method, parts.path + "?" + parts.query, headers=req.all_headers(),
+                                  content=req.post_data_buffer, follow_redirects=False)
+        headers = dict(response.headers)
+        headers.pop("content-length", None)
+        route.fulfill(status=response.status_code, headers=headers, body=response.content)
+
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=os.getenv("CRM_TEST_CHROMIUM_PATH"))
+            def open_page(role, viewport):
+                context = browser.new_context(viewport=viewport)
+                context.add_cookies([{"name": AUTH_COOKIE, "value": cookies[role], "url": origin}])
+                context.route("**/*", serve)
+                page = context.new_page()
+                page.set_default_timeout(6500)
+                page.on("pageerror", lambda exc: errors.append(str(exc)))
+                page.goto(origin + "/?settings=integrations")
+                return page
+
+            manager = open_page("manager", {"width": 1280, "height": 850})
+            mobile = open_page("manager", {"width": 390, "height": 844})
+            employee = open_page("employee", {"width": 1280, "height": 850})
+            expect(employee.locator("[data-write-permissions]")).to_have_count(0)
+            deputy = open_page("deputy", {"width": 1280, "height": 850})
+            expect(deputy.locator("[data-token-account]")).to_have_count(2)
+            expect(deputy.locator("[data-write-permissions]")).to_have_count(0)
+            deputy.context.close()
+            def section(page, account):
+                panel = page.locator(f'[data-token-account="{account}"] [data-write-permissions]')
+                panel.locator("summary").click()
+                expect(panel.locator("[data-write-kind]")).to_have_count(4)
+                return panel
+
+            first = section(manager, "zhelezoglo")
+            stale = section(mobile, "zhelezoglo")
+            other = section(manager, "darashina")
+            expect(first).to_contain_text("общий флаг: выключен")
+            manager.once("dialog", lambda dialog: dialog.dismiss())
+            first.locator('[data-write-kind="chat"]').click()
+            assert not writes
+            manager.once("dialog", lambda dialog: dialog.accept())
+            first.locator('[data-write-kind="chat"]').click()
+            expect(first.locator('[data-write-kind="chat"]')).to_have_text("Выключить")
+            expect(other.locator('[data-write-kind="chat"]')).to_have_text("Разрешить")
+            expect(first.locator('[data-write-kind="review"]')).to_have_text("Разрешить")
+            mobile.once("dialog", lambda dialog: dialog.accept())
+            stale.locator('[data-write-kind="chat"]').click()
+            expect(stale.locator("[data-write-message]")).to_contain_text("текущее состояние")
+            expect(stale.locator('[data-write-kind="chat"]')).to_have_text("Выключить")
+            stale.locator('[data-write-kind="chat"]').click()
+            expect(stale.locator('[data-write-kind="chat"]')).to_have_text("Разрешить")
+            for page in (mobile, manager):
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert len(writes) == 3 and not errors
+            browser.close()
+    finally:
+        client.close()
+        engine.dispose()

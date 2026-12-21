@@ -18,6 +18,7 @@ from app.report_periods import Period, _rollup, period_excel
 from app.reporting import report_summary
 from app.staff_analytics import staff_metrics
 from app.user_auth import Principal
+from app.access_control import PRESETS
 
 
 A, B = "zhelezoglo", "darashina"
@@ -45,7 +46,7 @@ def test_confirmed_actors_match_staff_period_history_and_excel(tmp_path, two_syn
     Base.metadata.create_all(engine)
     request = Request({"type": "http", "method": "GET", "scheme": "http", "path": "/",
                        "server": ("testserver", 80), "headers": []})
-    request.state.auth_user = Principal(2, "manager", "Второй", "manager")
+    request.state.auth_user = Principal(2, "manager", "Второй", "manager", permissions=PRESETS["manager"])
     try:
         with Session(engine) as db:
             db.add_all([Account(id=k, name=k, token_env="TEST") for k in (A, B)])

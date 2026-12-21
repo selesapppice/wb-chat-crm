@@ -5,7 +5,17 @@ import asyncio
 import httpx
 import pytest
 
+from uuid import uuid4
+from read_cabinet_fixture import fixture_token_for
 from app.wb_client import EventPage, WBAPIError, WBChatClient
+
+
+@pytest.fixture(autouse=True)
+def parser_quota(monkeypatch):
+    # Response parsing only; quota enforcement has separate transport tests.
+    async def reserved(*args, **kwargs):
+        return None
+    monkeypatch.setattr("app.wb_client.acquire_wb_slot", reserved)
 
 
 def read(payload, *, events=True, status=200):
@@ -16,7 +26,7 @@ def read(payload, *, events=True, status=200):
         return httpx.Response(status, json=payload)
 
     async def run():
-        client = WBChatClient("test-token", "https://example.invalid")
+        client = WBChatClient(fixture_token_for(str(uuid4())), "https://example.invalid")
         async with httpx.AsyncClient(base_url=client.base_url, transport=httpx.MockTransport(respond)) as fake:
             client._client = fake
             return await (client.get_events("123") if events else client.list_chats())

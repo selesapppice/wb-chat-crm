@@ -12,14 +12,16 @@ ICONS = {"chats", "questions", "reviews", "returns", "orders", "reports",
          "analytics", "team", "operations", "settings"}
 
 
-def _rail(template):
+def _rail(template, *, team_link=True, allowed=None):
     env = Environment(loader=FileSystemLoader(APP / "templates"), autoescape=True)
     source = (APP / "templates" / template).read_text(encoding="utf-8")
     # Keep the real includes and stylesheet order, but do not start the application.
     fragment = source[:source.index("</aside>") + len("</aside>")]
     fragment += ("</main>" if template == "index.html" else "</div>") + "</body></html>"
     html = env.from_string(fragment).render(
-        operations_access=True, request={"state": {"auth_user": {"id": 1, "display_name": "Тест"}}},
+        operations_access=True, team_link=team_link,
+        allowed=allowed if allowed is not None else {"chats", "questions", "reviews", "returns", "orders", "reports", "analytics"},
+        request={"state": {"auth_user": {"id": 1, "display_name": "Тест"}}},
         static_revision="test", local_state_scope="user-1",
         url_for=lambda name, path: "/static/" + path,
     )
@@ -31,6 +33,11 @@ def _rail(template):
 def test_soft_navigation_glyphs_and_compact_counts():
     pytest.importorskip("playwright")
     from playwright.sync_api import sync_playwright
+
+    for template in ("index.html", "workspace.html"):
+        restricted = _rail(template, team_link=False, allowed={"chats"})
+        assert 'id="teamNav"' not in restricted
+        assert not re.search(r'<(?:button|a)\b[^>]*(?:data-section="reviews"|href="/workspace\?section=reviews")', restricted)
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True, executable_path=os.getenv("CRM_TEST_CHROMIUM_PATH"))
@@ -48,14 +55,15 @@ def test_soft_navigation_glyphs_and_compact_counts():
                     assert page.locator(f".rail {selector} .nav-glyph use").get_attribute("href") == "#nav-" + section
                 for width in (390, 960, 1366):
                     page.set_viewport_size({"width": width, "height": 900})
-                    compact = width <= (1050 if template == "index.html" else 800)
+                    assert page.locator(".rail").bounding_box()["width"] == 64
                     metrics = page.evaluate("""async () => {
                         const stats = {known: 124, total: 124, unread: 124};
                         WbNavigationCounts.render({unread_count: 124,
                             saved_read_counts: {questions: stats, reviews: stats}});
                         const ops = document.querySelector('#operationsNav [data-ops-badge]');
                         ops.hidden = false;
-                        ops.textContent = '99+';
+                        ops.textContent = '124';
+                        ops.dataset.compact = '99+';
                         await document.fonts.ready;
                         return [...document.querySelectorAll('.rail .nav-glyph')].map(svg => {
                             const link = svg.closest('a,button');
@@ -65,10 +73,12 @@ def test_soft_navigation_glyphs_and_compact_counts():
                             const style = getComputedStyle(svg);
                             let overlap = false, count = '';
                             if (badge) {
-                                const range = document.createRange();
-                                range.selectNodeContents(badge);
-                                const digits = range.getBoundingClientRect();
-                                count = digits.width && digits.height ? badge.textContent : '';
+                                const digits = badge.getBoundingClientRect();
+                                const compact = getComputedStyle(badge, '::after');
+                                if (digits.width && digits.height && parseFloat(compact.fontSize) > 0 &&
+                                    getComputedStyle(badge).fontSize === '0px' && badge.textContent === '124') {
+                                    count = compact.content.replaceAll('"', '');
+                                }
                                 overlap = digits.left < box.right && digits.right > box.left &&
                                           digits.top < box.bottom && digits.bottom > box.top;
                             }
@@ -83,7 +93,7 @@ def test_soft_navigation_glyphs_and_compact_counts():
                     for m in metrics:
                         info = (template, width, m)
                         assert m["visible"] and m["pseudo"] in ("none", "normal"), info
-                        if compact and m["name"] in {"chats", "questions", "reviews", "operations"}:
+                        if m["name"] in {"chats", "questions", "reviews", "operations"}:
                             assert m["count"] == "99+" and not m["overlap"], info
                 page.close()
         finally:

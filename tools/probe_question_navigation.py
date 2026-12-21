@@ -1,4 +1,4 @@
-"""Read question navigation controls in a temporary Железогло tab."""
+"""Read question navigation controls in a temporary pilot tab."""
 
 import asyncio
 import json

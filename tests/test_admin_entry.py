@@ -12,7 +12,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 import uvicorn
 
-from app import main, services
+from app import main, owner_admin, services
 from app.config import Settings
 from app.database import Base
 from app.models import Account
@@ -20,13 +20,15 @@ from app.models import Account
 
 @pytest.fixture
 def protected(tmp_path, monkeypatch):
+    from app import access_control
+    monkeypatch.setattr(access_control, "OWNER_SECOND_FACTOR_OPTIONAL", False)
     path = tmp_path / "pilot.db"
     url = f"sqlite:///{path.as_posix()}"
     engine = create_engine(url, connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
     sessions = sessionmaker(engine, autoflush=False, expire_on_commit=False)
     with sessions.begin() as db:
-        db.add(Account(id="zhelezoglo", name="Железогло · тест", token_env="TEST", enabled=True))
+        db.add(Account(id="zhelezoglo", name="Тестовый · тест", token_env="TEST", enabled=True))
     settings = Settings(_env_file=None, database_url=url, app_mode="live", active_accounts="zhelezoglo",
                         backup_enabled=False, allow_send_messages=False, enable_internal_wb_capture=False)
     monkeypatch.setattr(main, "settings", settings)
@@ -37,6 +39,7 @@ def protected(tmp_path, monkeypatch):
         with sessions() as session:
             yield session
     monkeypatch.setitem(main.app.dependency_overrides, main.get_db, database)
+    monkeypatch.setitem(main.app.dependency_overrides, owner_admin.get_owner_db, database)
     main.prepare_first_access(path)
     keyfile = main.credential_path(path)
     initial = keyfile.read_text(encoding="utf-8-sig").split()[-1]
@@ -73,7 +76,10 @@ def test_no_unauthenticated_first_user_or_private_endpoints(protected):
     setup["first_password"] = initial
     assert client.post("/api/auth/setup", json=setup).status_code == 201
     assert not keyfile.exists()
-    assert client.get("/api/auth/users").json()["users"][0]["role"] == "manager"
+    me = client.get("/api/auth/me").json()["user"]
+    assert me["role"] == "manager" and me["is_owner"] is True and me["owner_factor"] is False
+    blocked = client.get("/api/auth/users")
+    assert blocked.status_code == 403 and blocked.json()["detail"] == "owner_second_factor_required"
     assert client.get("/api/auth/users", headers={"X-CRM-User": "42"}).status_code == 401
     assert client.post("/api/auth/setup", json=setup).status_code == 409
     assert client.post("/api/auth/logout").is_success
@@ -81,7 +87,7 @@ def test_no_unauthenticated_first_user_or_private_endpoints(protected):
     assert client.post("/api/auth/login", json=dict(login="admin", password=setup["password"])).is_success
 
 
-def test_team_browser(protected, monkeypatch):
+def test_team_browser(protected, monkeypatch, owner_step_ready):
     import base64
     from app import two_factor
     if os.name != "nt":
@@ -194,7 +200,7 @@ def test_team_browser(protected, monkeypatch):
             page.locator("#changePassword").click()
             page.locator("#password").fill("local-renewed-password")
             page.locator("#saveUser").click()
-            pw.expect(row).to_contain_text("Разработчик")
+            pw.expect(row).to_contain_text("Технический пульт")
             pw.expect(row).to_contain_text("Мария Петрова")
             login(worker, "maria", "local-renewed-password")
             worker.wait_for_url(origin + "/operations")

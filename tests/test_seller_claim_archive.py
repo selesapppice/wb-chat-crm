@@ -5,10 +5,10 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
-from tests.test_seller_full_product import sessions
+from tests.test_seller_full_product import sessions as sessions
 from app.models import ReturnSnapshot, SyncState
 from app.seller_claim_archive import (INDEX_URL,OBJECTS_URL,SOURCE,claim_ids,claim_objects,
-                                     collect_archive,sync_claim_archive,archive_source_health)
+                                     sync_claim_archive,archive_source_health)
 
 
 class Response:

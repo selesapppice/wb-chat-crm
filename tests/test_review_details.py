@@ -117,6 +117,8 @@ def test_exact_cabinet_rid_and_no_guessed_link(db):
 
 
 def test_official_and_f12_complement_fields_and_preserve_original(db, monkeypatch):
+    # Field merge scenario uses a fake provider with verified paging capability.
+    monkeypatch.setattr("app.wb_case_client.wb_quota_tier", lambda _: "personal")
     seen = utcnow() - timedelta(days=1)
     _apply_reviews(db, "zhelezoglo", {"data": {"feedbacks": [{
         "id": "merge", "valuation": 1, "feedbackInfo": {"feedbackText": "Было", "feedbackTextPros": "Плюс"},

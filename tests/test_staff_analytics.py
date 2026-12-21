@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from app import main, staff_analytics
 from app.database import Base
-from app.models import (Account, Chat, ChatReadCoverageStart, ChatUnreadInterval, ManagerReport,
+from read_cabinet_fixture import bind_fixture, fixture_token_for
+from app.models import (Account, CabinetWritePermission, Chat, ChatReadCoverageStart, ChatUnreadInterval, ManagerReport,
                         ManagerReportRevision, Message, ReplyActionLog, ReviewRatingAssessment, ReviewSnapshot, User)
 from app.staff_analytics import staff_metrics
 
@@ -168,6 +169,53 @@ def test_manual_send_and_read_capture_authenticated_employee_only_on_success(db,
     assert db.scalars(select(Message)).one().actor_user_id == 1
     assert staff_metrics(db, ["zhelezoglo"])["total_items"] == 1
 
+
+def test_server_chat_permission_is_rechecked_before_wb_send(db, monkeypatch):
+    from uuid import uuid4
+    from app.config import Settings
+    from app.user_auth import Principal
+    from starlette.requests import Request
+    req = Request({"type": "http", "headers": []})
+    req.state.auth_user = Principal(1, "user1", "Работник", "employee")
+    calls = []
+    revoke_during_read = True
+
+    class Client:
+        def __init__(self, *args): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): pass
+        async def refresh_reply_sign(self, *args):
+            calls.append("read")
+            if revoke_during_read:
+                db.get(CabinetWritePermission, ("zhelezoglo", "chat")).enabled = False
+                db.commit()
+            return "sign"
+        async def send_message(self, *args):
+            calls.append("send")
+            return {}
+
+    settings = Settings(_env_file=None, app_mode="live", allow_send_messages=True,
+                        public_origin="https://crm.example.test", wb_token_zhelezoglo="fake")
+    monkeypatch.setattr(main, "settings", settings)
+    monkeypatch.setattr(main, "WBChatClient", Client)
+    body = main.SendMessageBody(text="Тест", account_id="zhelezoglo", wb_chat_id="same", request_id=uuid4())
+    with pytest.raises(main.HTTPException) as blocked:
+        asyncio.run(main.send_message(1, body, req, db))
+    assert blocked.value.status_code == 403 and calls == []
+    db.add(CabinetWritePermission(account_id="zhelezoglo", kind="chat", enabled=True))
+    db.commit()
+    with pytest.raises(main.HTTPException) as revoked:
+        asyncio.run(main.send_message(1, body, req, db))
+    assert revoked.value.status_code == 403 and calls == ["read"]
+    assert db.query(Message).count() == 0
+    db.rollback()
+    db.get(CabinetWritePermission, ("zhelezoglo", "chat")).enabled = True
+    db.commit()
+    revoke_during_read = False
+    assert asyncio.run(main.send_message(1, body, req, db))["simulated"] is False
+    assert calls == ["read", "read", "send"]
+
+
 def test_staff_http_route_uses_exact_shift_and_checks_accounts(tmp_path, monkeypatch):
     from app.config import Settings
     from app.reporting import get_report_db
@@ -230,6 +278,7 @@ def test_ingested_buyer_events_open_only_one_unread_interval_and_a_repeat_is_ide
     from app.config import Settings
     from app.wb_client import EventPage
 
+    db.add(ChatReadCoverageStart(account_id="zhelezoglo", started_at=AT-timedelta(hours=1)))
     events = [{"chatID": "same", "eventID": value, "sender":"buyer", "message":"fixture",
                "addTimestamp": AT.isoformat()} for value in ("one", "two")]
     class Source:
@@ -239,7 +288,9 @@ def test_ingested_buyer_events_open_only_one_unread_interval_and_a_repeat_is_ide
         async def list_chats(self): return []
         async def get_events(self, cursor): return EventPage(events, None)
     monkeypatch.setattr(services, "WBChatClient", Source)
-    config = Settings(_env_file=None, app_mode="live", wb_token_zhelezoglo="fake")
+    bind_fixture(db, "zhelezoglo")
+    db.commit()
+    config = Settings(_env_file=None, app_mode="live", wb_token_zhelezoglo=fixture_token_for("zhelezoglo"))
     assert asyncio.run(services.sync_account(db, config, "zhelezoglo"))["events"] == 2
     assert asyncio.run(services.sync_account(db, config, "zhelezoglo"))["events"] == 0
     assert db.get(Chat, 1).unread == 2 and db.query(ChatUnreadInterval).count() == 1

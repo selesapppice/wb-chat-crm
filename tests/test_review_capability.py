@@ -25,7 +25,7 @@ def test_exact_observed_eligibility_never_enables_send(account,rid,fid,flag,erro
   result=saved_capability(db,account,rid,fid)
   assert result['confirmed']==confirmed and result['action_enabled'] is False
   if confirmed: assert result['allowed_when_observed'] is flag
-  row=db.query(InternalWbObservation).one()
+  db.query(InternalWbObservation).one()
   db.add(InternalWbObservation(account_id='a',supplier_id='sid',event_id='e2',event_hash='h2',
    source_key=SOURCE,host=HOST,path=PATH+'rid',method='GET',observed_at=utcnow()+timedelta(seconds=1),
    response_json='{"error":true}'))

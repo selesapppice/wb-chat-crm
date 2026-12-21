@@ -3,7 +3,7 @@ import copy
 import json
 from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import select
-from tests.test_seller_full_product import sessions
+from tests.test_seller_full_product import sessions as sessions
 from tests.test_seller_product_metrics import BODIES
 from app.models import SellerProductDetail, SellerProductMetricsHistory
 from app.seller_product_details import save_product_details
