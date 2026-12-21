@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 
+from .account_registry import LEGACY_DISPLAY_NAMES
 from .wb_rate_limits import wb_http_status
 from .config import get_settings
 from .chat_sync_metrics import chat_gap_threshold_seconds
@@ -31,7 +32,6 @@ from .user_auth import require_operations_access
 router = APIRouter(dependencies=[Depends(require_operations_access)])
 logger = logging.getLogger(__name__)
 PROCESS_STARTED = datetime.now(timezone.utc)
-SEED_NAMES = {"zhelezoglo": "ИП Железогло", "darashina": "ИП Дарашина", "pobeda": "ИП Победа"}
 QUEUE_LABELS = {"review_reply": "Ответы на отзывы", "question_reply": "Ответы на вопросы",
                 "return_decision": "Решения по возвратам", "return_scan": "Импорт заявок", "chat_message": "Сообщения в чатах"}
 ISSUES = {
@@ -208,7 +208,9 @@ def _sources(db, settings, now, signals):
             if source == "adspower_f12":
                 rows[-1].update({k: src[k] for k in ("heartbeat_status", "heartbeat_label", "last_heartbeat_at",
                                                       "heartbeat_stale_at", "heartbeat_timeout_seconds", "capture_kinds", "last_ingest_at")})
-        result.append({"id": cabinet, "name": SEED_NAMES.get(cabinet, account["name"]), "enabled": True,
+        # Legacy account names can contain local login labels. Keep them out of diagnostics.
+        label = LEGACY_DISPLAY_NAMES.get(cabinet, account["name"])
+        result.append({"id": cabinet, "name": label, "enabled": True,
                        "token_configured": account["token_configured"], "token_stored": account["token_stored"],
                        "token_state": account["token_state"], "sid_confirmed": account["sid_confirmed"], "sources": rows})
     return result

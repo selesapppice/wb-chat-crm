@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
@@ -80,13 +80,13 @@ from .models import CabinetReadActivation, CabinetReadBinding
 from .services import (_known_datetime, account_token, ensure_accounts, environment_token, legacy_token_owners,
                        official_credential, seed_demo_data, sync_account)
 from .staff_analytics import router as staff_analytics_router
-from .chat_read_coverage import begin_read_coverage, reconcile_unread, record_read
+from .chat_read_coverage import begin_read_coverage, chat_message_revision, mark_read_at_revision, reconcile_unread
 from .return_decisions import ReturnDecisionBody, apply_decision, decision_view, find_snapshot
 from .source_status import OFFICIAL_READ_SOURCES, retry_gate, source_panel, sync_one_official_source
 from .secret_store import TokenStoreError, delete_token, save_token
 from .reporting import chat_report_summary, router as reporting_router
 from .request_guard import require_own_page
-from .cabinet_catalog import DIRECTORY, roster
+from .cabinet_catalog import cabinet_directory
 from .product_analytics import router as product_analytics_router
 from .finance_analytics import router as finance_analytics_router
 from .finance_export import router as finance_export_router
@@ -875,6 +875,7 @@ def home(request: Request, db: DbSession):
     principal = getattr(request.state, "auth_user", None)
     owner = bool(principal and principal.is_owner)
     show_roster = owner and principal.owner_factor
+    directory = cabinet_directory(db, settings.cabinet_directory) if show_roster else []
     request.state.settings_view = bool(
         principal and request.query_params.get("from_workspace") == "1"
         and request.query_params.get("settings") in ("accounts", "ai", "appearance")
@@ -887,8 +888,7 @@ def home(request: Request, db: DbSession):
                  "static_revision": STATIC_REVISION, "operation_types": OPERATION_LABELS,
                  "operations_access": bool(principal and principal.can("operations")),
                  "owner": owner, "owner_themes": owner,
-                 "cabinet_directory": DIRECTORY if show_roster else (),
-                 "cabinet_roster": roster(db) if show_roster else [],
+                 "cabinet_directory": directory, "show_roster": show_roster,
                  "local_integrations": request.url.hostname in {"localhost", "127.0.0.1"},
                  "team_link": owner or bool(principal and owner_user_id(db) is None),
                  "allowed": principal.permissions if principal else ALL_PERMISSIONS,
@@ -1632,7 +1632,7 @@ def local_api_token_status(request: Request, db: DbSession):
         SyncState.account_id.in_(ids), SyncState.source.in_(OFFICIAL_READ_SOURCES),
     ).group_by(SyncState.account_id)).all())
     chats = dict(db.execute(select(SyncLog.account_id, func.max(SyncLog.finished_at)).where(
-        SyncLog.account_id.in_(ids), SyncLog.status.in_(("success", "partial")),
+        SyncLog.account_id.in_(ids), SyncLog.status == "success",
     ).group_by(SyncLog.account_id)).all())
     result = []
     for row in accounts:
@@ -2077,8 +2077,7 @@ def get_chat(chat_id: int, db: DbSession, request: Request, account_id: str | No
     )
     if chat is None or (chat.is_demo and not settings.demo_mode) or (account_id is not None and chat.account_id != account_id):
         raise HTTPException(404, "Чат не найден")
-    revision = db.scalar(select(func.max(Message.id)).where(
-        Message.account_id == chat.account_id, Message.chat_id == chat_id)) or 0
+    revision = chat_message_revision(db, chat)
     rows = db.scalars(
         select(Message)
         .where(Message.chat_id == chat_id, Message.account_id == chat.account_id)
@@ -2352,28 +2351,17 @@ def mark_all_read(request: Request, db: DbSession):
 
 
 @app.post("/api/chats/{chat_id}/read")
-def mark_read(chat_id: int, request: Request, db: DbSession):
+def mark_read(chat_id: int, request: Request, db: DbSession,
+              message_revision: Annotated[int, Body(embed=True, ge=0, strict=True)] = 0):
     if db.get_bind().dialect.name == "sqlite" and not db.connection().connection.driver_connection.in_transaction:
         db.connection().exec_driver_sql("BEGIN IMMEDIATE")
-    chat = db.get(Chat, chat_id)
+    chat = db.get(Chat, chat_id, populate_existing=True)
     if chat is None or (chat.is_demo and not settings.demo_mode):
         raise HTTPException(404, "Чат не найден")
-    if not chat.is_demo and not settings.demo_mode and chat.unread > 0:
-        principal = getattr(request.state, "auth_user", None)
-        record_read(db, chat, principal.id if principal else None)
-    uid = db.info.get("reader_id")
-    if uid is not None:
-        # Keep the existing operational queue reset. Carry each other user's
-        # balance forward so their displayed count is unchanged by that reset.
-        if chat.unread:
-            db.execute(text("""
-                INSERT INTO personal_chat_reads(user_id,chat_id,offset_count)
-                SELECT id,:cid,-:amount FROM users WHERE id!=:uid
-                ON CONFLICT(user_id,chat_id) DO UPDATE SET offset_count=offset_count-:amount
-            """), {"cid":chat.id,"uid":uid,"amount":chat.unread})
-        db.execute(text("DELETE FROM personal_chat_reads WHERE user_id=:uid AND chat_id=:cid"),
-                   {"uid":uid,"cid":chat.id})
-    chat.unread = 0
+    principal = getattr(request.state, "auth_user", None)
+    if not mark_read_at_revision(db, chat, message_revision, principal.id if principal else None, demo=settings.demo_mode):
+        db.rollback()
+        raise HTTPException(409, "В чате появились новые сообщения. Откройте его ещё раз, чтобы отметить их прочитанными.")
     db.commit()
     response_cache.clear_ttl()
     _, remaining = saved_chat_counts(db, [chat.account_id], include_demo=settings.demo_mode)[chat.account_id]

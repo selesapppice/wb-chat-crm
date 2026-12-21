@@ -37,6 +37,7 @@ context.WbCabinetPicker = context.window.WbCabinetPicker;
 const source = fs.readFileSync(path.join(assets, "app.js"), "utf8")
   .replace(/\nstart\(\);\s*$/, "\n");
 vm.runInContext(source, context);
+const realApi = vm.runInContext("api", context);
 vm.runInContext(`
   state.accounts = [{id: "zhelezoglo"}, {id: "darashina"}];
   preferences.visibleAccounts = ["zhelezoglo", "darashina"];
@@ -45,6 +46,7 @@ vm.runInContext(`
   state.renderedChatListKey = chatListCacheKey("");
   state.chats = [{id: 1, account_id: "zhelezoglo"}, {id: 2, account_id: "zhelezoglo"}];
   state.chatNextCursor = "page2";
+  state.chatListSnapshot = "first-snapshot";
   state.chatsTruncated = true;
   renderChats = () => {};
   renderMessageHistory = (chat, anchor) => {globalThis.lastAnchor = anchor;};
@@ -60,7 +62,7 @@ context.mockApi = async () => {
       {id: 4, account_id: "darashina"},
     ],
     counts: {all: 4, unread: 0}, shown_total: 4,
-    has_more: true, next_cursor: "page3",
+    has_more: true, next_cursor: "page3", list_snapshot: "first-snapshot",
   };
 };
 vm.runInContext("api = mockApi", context);
@@ -70,6 +72,7 @@ vm.runInContext("api = mockApi", context);
   assert.equal(calls, 1);
   assert.equal(vm.runInContext("state.chats.map(chat => chat.id).join(',')", context), "1,2,3");
   assert.equal(vm.runInContext("state.chatNextCursor", context), "page3");
+  assert.equal(vm.runInContext("state.chatListSnapshot", context), "first-snapshot");
   vm.runInContext("state.filter = 'unread'", context);
   await vm.runInContext("loadMoreChats()", context);
   assert.equal(calls, 1, "A cursor must not follow a changed filter");
@@ -123,7 +126,7 @@ vm.runInContext("api = mockApi", context);
     return {chats: Array.from({length: end - begin + 1}, (_, index) => ({
       id: begin + index, account_id: "zhelezoglo",
     })), counts: {all: 500, unread: 10}, shown_total: 500,
-      has_more: true, next_cursor: second ? "next-450" : "next-300"};
+      has_more: true, next_cursor: second ? "next-450" : "next-300", list_snapshot: "refresh-snapshot"};
   };
   vm.runInContext("api = mockApi", context);
   await vm.runInContext("loadChats({refreshActive:true,allowCache:false,silent:true})", context);
@@ -151,15 +154,75 @@ vm.runInContext("api = mockApi", context);
       announceLatePage();
       return new Promise((resolve) => { releaseLatePage = resolve; });
     }
-    return {chats: Array.from({length:300}, (_, i) => ({id:i+1,account_id:"zhelezoglo"})), counts:{all:500,unread:0}, shown_total:500, has_more:true, next_cursor:"late-300"};
+    return {chats: Array.from({length:300}, (_, i) => ({id:i+1,account_id:"zhelezoglo"})), counts:{all:500,unread:0}, shown_total:500, has_more:true, next_cursor:"late-300", list_snapshot:"late-snapshot"};
   };
   vm.runInContext("api = mockApi", context);
   const oldRefresh = vm.runInContext("loadChats({refreshActive:true,allowCache:false,silent:true})", context);
   await latePageStarted;
   searchInput.value = "new";
   await vm.runInContext("loadChats({refreshActive:true,allowCache:false,silent:true})", context);
-  releaseLatePage({chats: Array.from({length:150}, (_, i) => ({id:i+301,account_id:"zhelezoglo"})), has_more:true, next_cursor:"late-450"});
+  releaseLatePage({chats: Array.from({length:150}, (_, i) => ({id:i+301,account_id:"zhelezoglo"})), has_more:true, next_cursor:"late-450", list_snapshot:"late-snapshot"});
   await oldRefresh;
   assert.deepEqual(context.appliedDepths, [1], "A late old page must not replace the new query");
+
+  // WB may deliver an older event after the operator has reached the beginning of history.
+  const history = Array.from({length: 300}, (_, i) => ({id: i + 1, occurred_at: new Date(i * 1000).toISOString()}));
+  const delayed = {id: 301, occurred_at: new Date(20500).toISOString()};
+  const chat = {id: 900, account_id: "zhelezoglo", wb_chat_id: "history", media_revision: 0};
+  const state = vm.runInContext("state", context);
+  state.chats = [chat];
+  state.chatDetails.set(chat.id, {...chat, message_revision: 300, messages: history,
+    messages_has_more: false, messages_next_cursor: null});
+  let revision = 300;
+  context.mockApi = async (url) => {
+    if (url.includes("/messages?")) {
+      assert.equal(new URLSearchParams(url.split("?")[1]).get("cursor"), "before-51");
+      return {messages: [...history.slice(0, 21), delayed, ...history.slice(21, 50)], has_more: false, next_cursor: null};
+    }
+    return {...chat, message_revision: revision, messages: history.slice(-250),
+      messages_has_more: true, messages_next_cursor: "before-51"};
+  };
+  vm.runInContext(`
+    api = mockApi;
+    activateChat = detail => { state.activeChat = detail; state.chatDetails.set(detail.id, detail); };
+  `, context);
+  await vm.runInContext("openChat(900, false, {force:true})", context);
+  assert.equal(state.activeChat.messages.length, 300, "An unchanged revision keeps all pages");
+  assert.equal(state.activeChat.messages_has_more, false);
+  revision = 301;
+  await vm.runInContext("openChat(900, false, {force:true})", context);
+  assert.equal(state.activeChat.messages_next_cursor, "before-51");
+  assert.equal(state.activeChat.messages_has_more, true);
+  await vm.runInContext("loadOlderMessages()", context);
+  assert.equal(state.activeChat.messages.length, 301);
+  assert.equal(new Set(state.activeChat.messages.map(message => message.id)).size, 301);
+  assert.equal(state.activeChat.messages[21].id, delayed.id);
+  assert.equal(state.activeChat.messages_has_more, false);
+
+  // A stale acknowledgement should refresh the conversation, never mark a newer revision as read.
+  const reads = [], refreshes = [], notifications = [];
+  context.fetch = async (url, opts) => {
+    reads.push({url, method: opts.method, revision: JSON.parse(opts.body).message_revision});
+    return reads.length === 1
+      ? {ok: false, status: 409, json: async () => ({detail: "Чат обновился"})}
+      : {ok: true, status: 200, json: async () => ({ok:true, account_id: "zhelezoglo", unread_count: 0})};
+  };
+  context.realApi = realApi;
+  context.refresh = async (opts) => { refreshes.push(opts); };
+  context.notify = message => notifications.push(message);
+  vm.runInContext("api = realApi; loadChats = refresh; toast = notify; buildAccountSelect = () => {};", context);
+  state.activeChat.unread = 1;
+  await vm.runInContext("markOpenedChatRead(state.activeChat)", context);
+  assert.deepEqual(reads, [{url: "/api/chats/900/read", method: "POST", revision: 301}]);
+  assert.equal(state.activeChat.unread, 1);
+  assert.equal(state.chatDetails.has(900), false);
+  assert.equal(refreshes[0].allowCache, false);
+  assert.equal(refreshes[0].refreshActive, true);
+  assert.deepEqual(notifications, ["Чат обновился"]);
+  state.activeChat = {...state.activeChat, message_revision: 302, unread: 2};
+  await vm.runInContext("markOpenedChatRead(state.activeChat)", context);
+  assert.equal(reads[1].revision, 302);
+  assert.equal(state.activeChat.unread, 0);
+  assert.equal(state.accounts[0].unread_count, 0);
   console.log("Frontend pagination state: passed");
 })().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -1,9 +1,11 @@
 """Read one current CRM record in the caller's transaction for a manual draft."""
+import json
 from datetime import timezone
 from hashlib import sha256
 
 from sqlalchemy import event, select, union
 
+from .chat_events import matches_buyer_text
 from .models import (
     CabinetReadBinding, CabinetRegistration, Chat, InternalWbAccountBinding,
     Message, ReviewSnapshot,
@@ -132,6 +134,11 @@ def _chat(db, row):
     _require(message.sender != "seller", "answer_present")
     _require(message.sender == "buyer" and message.wb_event_id.strip() and message.text.strip()
              and message.occurred_at is not None)
+    try:
+        event = json.loads(message.raw_json or "{}")
+    except (ValueError, TypeError):
+        raise ValueError("invalid_record") from None
+    _require(matches_buyer_text(event, row.wb_chat_id, message))
     return dict(вид="chat", nm_id=_article(row.article), текст=message.text, товар=row.product,
                 артикул_продавца=row.seller_article, chat_id=row.wb_chat_id, event_id=message.wb_event_id,
                 время=_iso(message.occurred_at), отправитель="client")

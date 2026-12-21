@@ -1,7 +1,7 @@
 """Observed changes to the local unread-chat queue. Reading alone never counts as processing."""
 import json
 
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.orm import Session
 
 from .models import Chat, ChatReadCoverageStart, ChatUnreadInterval, Message, utcnow
@@ -32,12 +32,39 @@ def open_unread_chats(db: Session, account_id, chat_ids, now):
             db.execute(insert(ChatUnreadInterval), new_rows)
 
 
+def chat_message_revision(db: Session, chat: Chat) -> int:
+    # Insertion order also catches late events outside the newest history page.
+    return db.scalar(select(func.max(Message.id)).where(
+        Message.account_id == chat.account_id, Message.chat_id == chat.id)) or 0
+
+
 def record_read(db: Session, chat: Chat, reader_id: int | None):
     begin_read_coverage(db, chat.account_id)
     db.execute(update(ChatUnreadInterval).where(
         ChatUnreadInterval.chat_id == chat.id, ChatUnreadInterval.account_id == chat.account_id,
         ChatUnreadInterval.closed_at.is_(None),
     ).values(closed_at=utcnow(), reader_user_id=reader_id))
+
+
+def mark_read_at_revision(db: Session, chat: Chat, revision: int, reader_id: int | None, *, demo: bool) -> bool:
+    """Check the displayed history under the caller's write lock before changing any balances."""
+    if chat_message_revision(db, chat) != revision:
+        return False
+    if not chat.is_demo and not demo and chat.unread > 0:
+        record_read(db, chat, reader_id)
+    uid = db.info.get("reader_id")
+    if uid is not None:
+        # Preserve every other reader's balance when resetting the shared queue.
+        if chat.unread:
+            db.execute(text("""
+                INSERT INTO personal_chat_reads(user_id,chat_id,offset_count)
+                SELECT id,:cid,-:amount FROM users WHERE id!=:uid
+                ON CONFLICT(user_id,chat_id) DO UPDATE SET offset_count=offset_count-:amount
+            """), {"cid":chat.id,"uid":uid,"amount":chat.unread})
+        db.execute(text("DELETE FROM personal_chat_reads WHERE user_id=:uid AND chat_id=:cid"),
+                   {"uid":uid,"cid":chat.id})
+    chat.unread = 0
+    return True
 
 
 def _personal_marks(db, account_id, ids):
@@ -52,7 +79,7 @@ def _personal_marks(db, account_id, ids):
 
 def reconcile_unread(db: Session, account_id: str, chats, *, changed=(), incoming=()):
     """Project the CRM inbox from message time, never from the order WB returned pages."""
-    from .services import _confirmed_buyer_message
+    from .chat_events import _confirmed_buyer_message
 
     scoped = {c.id: c for c in chats if c.account_id == account_id and not c.is_demo}
     if not scoped:

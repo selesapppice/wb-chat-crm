@@ -1,31 +1,17 @@
-"""Owner-facing checklist from the permitted 16 December export. Codes are NOT seller IDs."""
-import re
+"""Display-only cabinet directory. Never use a display name to grant access."""
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from .models import Account, CabinetRegistration
-
-DIRECTORY = (('ekom', 'ООО "ЕКОМ ГРУПП"'),
-             ('bogatyrev', 'ИП Богатырев А. В.'),
-             ('kichigin_nv', 'ИП Кичигин Н. В.'),
-             ('alekseev', 'ИП Алексеев П. В.'),
-             ('vilgelm', 'ИП Котова (Вильгельм М. А.)'),
-             ('darashina', 'ИП Дарашина Е. В.'),
-             ('kichigin_dn', 'ИП Кичигин Д. Н.'),
-             ('lyakhu', 'ИП Ляху Т. С.'),
-             ('mikhaylova', 'ИП Михайлова П. С.'),
-             ('sergeenkov', 'ИП Сергеенков Д. В.'),
-             ('smirnova', 'ИП Смирнова Р. Ш.'),
-             ('verkeev', 'ИП Веркеев И. В.'))
+from .models import Account
 
 
-def roster(db):
-    """Match names for display only. Do not enrol, authenticate or grant access by name."""
-    def key(name):
-        return re.sub(r"[^а-яёa-z0-9]", "", name.casefold())
-    registered = {}
-    for name in db.scalars(select(Account.name).join(
-            CabinetRegistration, CabinetRegistration.account_id == Account.id)):
-        registered.setdefault(key(name), []).append(name)
-    return [{"name": name, "code": code, "similar": bool(registered.get(key(name)))}
-            for code, name in DIRECTORY if code != "darashina"]
+def cabinet_directory(db: Session, configured: dict[str, str]) -> list[tuple[str, str]]:
+    """Prefer the local reference list. Otherwise show enabled CRM accounts."""
+    entries = [(code.strip(), name.strip()) for code, name in configured.items()
+               if code.strip() and name.strip()]
+    if entries:
+        return entries
+    return [(code, name) for code, name in db.execute(
+        select(Account.id, Account.name).where(Account.enabled.is_(True)).order_by(Account.name, Account.id)
+    )]

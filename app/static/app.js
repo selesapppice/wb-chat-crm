@@ -123,7 +123,8 @@ async function api(path, options = {}) {
       throw Object.assign(new Error("Эти поля уже изменены в другом окне."), {conflicts: payload.detail.fields});
     }
     if (payload.detail === "report_author_or_manager_required") throw new Error("Право редактирования изменилось. Откройте отчёт заново.");
-    throw new Error(Array.isArray(payload.detail) ? "Проверьте заполнение полей" : payload.detail || `Ошибка ${response.status}`);
+    const message = Array.isArray(payload.detail) ? "Проверьте заполнение полей" : payload.detail || `Ошибка ${response.status}`;
+    throw Object.assign(new Error(message), {status: response.status});
   }
   return payload;
 }
@@ -2218,6 +2219,48 @@ function restoreChatWindow(chat) {
 
 const chatReadAttempts = new Map();
 
+async function markOpenedChatRead(detail) {
+  const key = `${detail.account_id}:${detail.wb_chat_id}`;
+  const attempt = Symbol(key);
+  chatReadAttempts.set(key, attempt);
+  try {
+    let result;
+    try {
+      result = await api(`/api/chats/${detail.id}/read`, {
+        method: "POST", body: JSON.stringify({message_revision: detail.message_revision}),
+      });
+    } catch (error) {
+      if (error.status !== 409) throw error;
+      if (chatReadAttempts.get(key) !== attempt) return;
+      // A newer event arrived after opening. Refresh without acknowledging it.
+      if (state.chatDetails.get(detail.id) === detail) state.chatDetails.delete(detail.id);
+      if (sameChat(state.activeChat, detail)) toast(error.message);
+    }
+    if (chatReadAttempts.get(key) !== attempt) return;
+    state.chatLists.clear();
+    if (result) {
+      detail.unread = 0;
+      const account = state.accounts.find((item) => item.id === result.account_id);
+      if (account && Number.isInteger(result.unread_count)) {
+        account.unread_count = result.unread_count;
+        buildAccountSelect();
+      }
+      if (sameChat(state.activeChat, detail)) {
+        state.linkedChat = {id: detail.id, accountId: detail.account_id, listKey: chatListCacheKey($("#searchInput").value.trim())};
+      }
+    }
+    if (state.accountId === detail.account_id || state.accountId === "all") {
+      await loadChats({allowCache: false, silent: true, refreshActive: !result});
+    }
+  } catch (error) {
+    if (chatReadAttempts.get(key) !== attempt) return;
+    toast("Не удалось обновить прочтение: " + error.message, true);
+    state.retryChatRefresh = true;
+  } finally {
+    if (chatReadAttempts.get(key) === attempt) chatReadAttempts.delete(key);
+  }
+}
+
 function activateChat(detail, markRead, verified = false) {
   if (state.linkedChat?.id !== detail.id || state.linkedChat?.accountId !== detail.account_id) state.linkedChat = null;
   if (!sameChat(state.activeChat, detail)) hideChatWindows();
@@ -2225,35 +2268,9 @@ function activateChat(detail, markRead, verified = false) {
   showCaseTab(localStorage.getItem(`wbcrm.caseTab.${detail.account_id}.${detail.id}`) || "order");
   state.chatDetails.set(detail.id, detail);
   localStorage.setItem(`wbcrm.active.${state.accountId}`, String(detail.id));
-  if (!READ_ONLY && markRead && detail.unread) {
-    const key = `${detail.account_id}:${detail.wb_chat_id}`;
-    const attempt = Symbol(key);
-    chatReadAttempts.set(key, attempt);
-    api(`/api/chats/${detail.id}/read`, { method: "POST" }).then((result) => {
-      if (chatReadAttempts.get(key) !== attempt) return;
-      detail.unread = 0;
-      const account = state.accounts.find((item) => item.id === result.account_id);
-      if (account && Number.isInteger(result.unread_count)) {
-        account.unread_count = result.unread_count;
-        buildAccountSelect();
-      }
-      state.chatLists.clear();
-      if (sameChat(state.activeChat, detail)) {
-        state.linkedChat = {id: detail.id, accountId: detail.account_id, listKey: chatListCacheKey($("#searchInput").value.trim())};
-      }
-      if (state.accountId === detail.account_id || state.accountId === "all") {
-        return loadChats({allowCache: false, silent: true});
-      }
-    }).catch((error) => {
-      if (chatReadAttempts.get(key) !== attempt) return;
-      toast("Не удалось обновить прочтение: " + error.message, true);
-      state.retryChatRefresh = true;
-    }).finally(() => {
-      if (chatReadAttempts.get(key) === attempt) chatReadAttempts.delete(key);
-    });
-  }
   renderChats();
   renderConversation();
+  if (!READ_ONLY && markRead && detail.unread) markOpenedChatRead(detail);
   renderCaseSummary(detail);
   if (verified && detail.case_card) restoreChatWindow(detail);
   loadInternalNote(detail);
@@ -2279,8 +2296,10 @@ async function openChat(chatId, markRead = true, {force = false, restoreWindow =
   if (sameChat(detail, state.activeChat) && reportRevision !== reportSummaryRevision && state.activeChat.report_summary) {
     detail.report_summary = state.activeChat.report_summary;
   } else if (detail.report_summary) reportSummaryRevision++;
-  // Stale older pages would mask newly restored files. Keep the fresh cursor for reloading them.
-  if (sameChat(cached, detail) && cached.media_revision === detail.media_revision && cached.messages?.length > detail.messages.length) {
+  // An event with a new ID can belong to any older page. Reuse its cursor only
+  // while both the message history and its attachments are unchanged.
+  if (sameChat(cached, detail) && cached.message_revision === detail.message_revision
+      && cached.media_revision === detail.media_revision && cached.messages?.length > detail.messages.length) {
     detail.messages = uniqueMessages([...detail.messages, ...cached.messages]).sort((a, b) =>
       Date.parse(a.occurred_at) - Date.parse(b.occurred_at) || a.id - b.id);
     detail.messages_has_more = cached.messages_has_more;
@@ -3450,13 +3469,13 @@ async function sendMessage() {
       intent = JSON.parse(localStorage.getItem(key) || "null") || {request_id, restore_epoch, account_id, wb_chat_id};
       localStorage.setItem(key, JSON.stringify(intent));
     }
-    if (state.activeChat?.id !== chat.id || (state.accountId !== "all" && state.accountId !== chat.account_id)) return;
+    if (!sameChat(state.activeChat, chat) || (state.accountId !== "all" && state.accountId !== chat.account_id)) return;
     const payload = await api(`/api/chats/${chat.id}/messages`, { method: "POST", body: JSON.stringify({ text, ...intent }) });
     if (JSON.parse(localStorage.getItem(key) || "null")?.request_id === intent.request_id) localStorage.removeItem(key);
-    if (state.activeChat?.id === chat.id && input.value.trim() === text) {
-      localStorage.removeItem(`wbcrm.draft.${chat.account_id}.${chat.id}`);
-      input.value = "";
-    }
+    // The operator may have switched chats or edited the draft while WB replied.
+    const draftKey = `wbcrm.draft.${chat.account_id}.${chat.id}`;
+    if (localStorage.getItem(draftKey)?.trim() === text) localStorage.removeItem(draftKey);
+    if (sameChat(state.activeChat, chat) && input.value.trim() === text) input.value = "";
     state.chatDetails.delete(chat.id);
     await loadChats({ refreshActive: true });
     toast(payload.simulated ? "Сообщение добавлено в демонстрационном режиме" : "Сообщение отправлено в WB");

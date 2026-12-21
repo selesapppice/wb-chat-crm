@@ -9,6 +9,7 @@ const elements = {"#messageInput": {value: "Здравствуйте", focus() {
 let confirmReset = false;
 let allowSend = false;
 let epoch = null;
+let beforeReceipt = () => {};
 const requests = [];
 const context = vm.createContext({
   document: {documentElement: {dataset: {crmUserScope: "user-1"}},
@@ -28,6 +29,7 @@ const context = vm.createContext({
     const body = JSON.parse(opts.body);
     requests.push(body);
     if (!allowSend || body.restore_epoch !== epoch) throw new Error("Unconfirmed previous attempt");
+    beforeReceipt();
     return {simulated:false};
   }
 });
@@ -47,6 +49,7 @@ const script = fs.readFileSync(path.join(assets, "app.js"), "utf8")
 vm.runInContext(script, context);
 vm.runInContext(`
   state.accounts = [{id:"test-cabinet",can_send_messages:true}];
+  state.accountId = "test-cabinet";
   state.activeChat = {id:1,account_id:"test-cabinet",wb_chat_id:"test-chat"};
   api = mockApi; loadChats = async () => {}; toast = () => {};
 `, context);
@@ -71,4 +74,34 @@ const run = name => vm.runInContext(name + "()", context);
   assert.equal(requests[3].restore_epoch, epoch);
   assert.equal(elements["#messageInput"].value, "");
   assert.equal(elements["#newSendIntent"].hidden, true);
+
+  // The pending request belongs to A. Its receipt must not touch B's editor.
+  const draftA = "wbcrm.draft.test-cabinet.1";
+  const draftB = "wbcrm.draft.test-cabinet.2";
+  const local = vm.runInContext("localStorage", context);
+  const chatA = vm.runInContext("state.activeChat", context);
+  const input = elements["#messageInput"];
+  input.value = "Первый ответ";
+  local.setItem(draftA, input.value);
+  beforeReceipt = () => {
+    vm.runInContext('state.activeChat = {id:2,account_id:"test-cabinet",wb_chat_id:"another"}', context);
+    input.value = "Черновик второго чата";
+    local.setItem(draftB, input.value);
+  };
+  await run("sendMessage");
+  assert.equal(requests[4].text, "Первый ответ");
+  assert.equal(local.getItem(draftA), null, "Returning to A must not restore a confirmed send");
+  assert.equal(input.value, "Черновик второго чата");
+  assert.equal(local.getItem(draftB), input.value);
+
+  // A newer draft may have been typed during the request, in this window or another.
+  vm.runInContext("state", context).activeChat = chatA;
+  input.value = "Следующий ответ";
+  local.setItem(draftA, input.value);
+  beforeReceipt = () => { local.setItem(draftA, "Новый текст из другой вкладки"); };
+  await run("sendMessage");
+  assert.equal(requests[5].text, "Следующий ответ");
+  assert.equal(input.value, "");
+  assert.equal(local.getItem(draftA), "Новый текст из другой вкладки");
+  console.log("Chat receipts, recovery and draft isolation: passed");
 })().catch(err => { console.error(err); process.exitCode = 1; });

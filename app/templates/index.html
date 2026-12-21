@@ -292,7 +292,7 @@
           </section>{% endif %}
           <section class="settings-panel hidden" data-settings-panel="integrations">
             <h3>Интеграции</h3>
-            {% if cabinet_roster %}
+            {% if show_roster %}
             {% if local_integrations %}
             <div id="ownerTokenJump" class="api-token-card cabinet-registration" hidden>
               <label class="settings-field">API-токен WB для кабинета
@@ -307,14 +307,16 @@
               <small>Здесь можно посмотреть список кабинетов. Результаты загрузки доступны в разделе «Источники данных».</small>
             </div>
             {% endif %}
+            {% if cabinet_directory %}
             <details id="onboardingRoster" class="api-token-card cabinet-registration">
-              <summary>Справочник пульта · {{ cabinet_roster|length }}</summary>
+              <summary>Справочник пульта · {{ cabinet_directory|length }}</summary>
               <ul>
-              {% for item in cabinet_roster %}
-                <li><span>{{ item.name }}</span></li>
+              {% for code, name in cabinet_directory %}
+                <li><span>{{ name }}</span></li>
               {% endfor %}
               </ul>
             </details>
+            {% endif %}
             {% endif %}
             {% if local_integrations %}
             {% if owner %}
@@ -356,7 +358,7 @@
             <div class="api-token-cards" id="apiTokenCards"><p class="settings-muted">Проверяем доступность настройки…</p></div>
             {% else %}
             <div id="apiTokenCards" hidden></div>
-            {% if not cabinet_roster %}<p>Подключениями управляет владелец CRM.</p>{% endif %}
+            {% if not show_roster %}<p>Подключениями управляет владелец CRM.</p>{% endif %}
             {% endif %}
           </section>
           <section class="settings-panel hidden" data-settings-panel="sources">
@@ -680,7 +682,7 @@
   <script src="/static/navigation-counts.js?v={{ static_revision }}-r1216-15" defer></script>
   {% if owner %}
   <script src="/static/cabinet-readiness.js?v={{ static_revision }}" defer></script>
-  {% if cabinet_roster and local_integrations %}<script src="/static/owner-token-jump.js?v=2" defer></script>{% endif %}
+  {% if show_roster and local_integrations %}<script src="/static/owner-token-jump.js?v=2" defer></script>{% endif %}
   <script src="/static/cabinet-preparation.js?v={{ static_revision }}" defer></script>
   {% endif %}
   <script src="/static/cabinet-preferences.js?v={{ static_revision }}-r1216-13" defer></script>

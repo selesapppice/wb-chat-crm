@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -82,9 +82,10 @@ class Settings(BaseSettings):
     adspower_profile_zhelezoglo: str = ""
     adspower_profile_darashina: str = ""
     adspower_profile_pobeda: str = ""
-    adspower_entity_zhelezoglo: str = "ИП Железогло М. В."
-    adspower_entity_darashina: str = "ИП Дарашина Е. В."
-    adspower_entity_pobeda: str = "ИП Победа С. С."
+    adspower_entity_zhelezoglo: str = ""
+    adspower_entity_darashina: str = ""
+    adspower_entity_pobeda: str = ""
+    cabinet_directory: dict[str, str] = Field(default_factory=dict)
     adspower_start_headless: bool = False
     pult_analytics_host: str = ""
     pult_analytics_user: str = "user3"

@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -9,11 +9,14 @@ from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 
 from app import infrastructure as infra
+from app import local_backup
 from app.config import Settings
 from app.database import Base
 from app.models import (Account, AISetting, ChatSendReceipt, InfrastructureIncident, ReplyActionLog, ReturnActionLog, ReturnScanProgress,
                         ReturnSnapshot, SyncLog, SyncState)
 from app.reporting import get_report_db
+from app.user_auth import Principal
+from app.access_control import PRESETS
 from tools.run_local_crm import supervise
 
 
@@ -22,7 +25,7 @@ def local(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path/'infrastructure.db'}", connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
-    config = Settings(_env_file=None, app_mode="live", enable_internal_wb_capture=False)
+    config = Settings(_env_file=None, app_mode="live", enable_internal_wb_capture=False, backup_enabled=True)
     monkeypatch.setattr(infra, "get_settings", lambda: config)
     backup = {"status": "verified", "label": "Проверено", "reason": "auto",
               "last_success_at": datetime(2026, 12, 1, tzinfo=timezone.utc), "last_failure_at": None, "restore_held": False}
@@ -112,6 +115,58 @@ def test_read_only_health_dedup_and_proven_recovery(local):
         assert len({n["key"] for n in recurrence}) == 2
 
 
+def test_stale_backup_opens_incident_and_fresh_backup_resolves_it(local):
+    factory, settings, backup = local
+    backup["status"] = "stale"
+    infra.inspect_and_record(factory, settings)
+    with factory() as db:
+        incident = db.scalar(select(InfrastructureIncident).where(InfrastructureIncident.open_key == "backup"))
+        assert incident is not None and incident.issue_code == "backup_stale"
+    backup["status"] = "verified"
+    backup["last_success_at"] = datetime.now(timezone.utc)
+    infra.inspect_and_record(factory, settings)
+    with factory() as db:
+        incident = db.scalar(select(InfrastructureIncident).where(InfrastructureIncident.condition_key == "backup"))
+        assert incident.open_key is None and incident.resolved_at is not None
+
+
+def test_missing_backup_creates_incident_until_copy_is_recorded(local):
+    factory, settings, backup = local
+    backup.update(status="unknown", last_success_at=None)
+    infra.inspect_and_record(factory, settings)
+    with factory() as db:
+        incident = db.scalar(select(InfrastructureIncident).where(InfrastructureIncident.open_key == "backup"))
+        assert incident is not None and incident.issue_code == "backup_unconfirmed"
+    backup.update(status="recorded", last_success_at=datetime.now(timezone.utc) - timedelta(minutes=10))
+    infra.inspect_and_record(factory, settings)
+    with factory() as db:
+        incident = db.scalar(select(InfrastructureIncident).where(InfrastructureIncident.condition_key == "backup"))
+        assert incident.open_key is None and incident.resolved_at is not None
+
+
+def test_missing_backup_does_not_open_incident_when_backups_disabled(local):
+    factory, settings, backup = local
+    settings.backup_enabled = False
+    backup.update(status="unknown", last_success_at=None)
+    infra.inspect_and_record(factory, settings)
+    with factory() as db:
+        assert db.scalar(select(InfrastructureIncident).where(InfrastructureIncident.condition_key == "backup")) is None
+
+
+def test_stale_backup_status_survives_infrastructure_projection(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path/'projection.db'}")
+    factory = sessionmaker(bind=engine)
+    monkeypatch.setattr(local_backup, "backup_status", lambda *_: {
+        "status": "stale", "last_success_at": datetime(2026, 12, 1, tzinfo=timezone.utc),
+        "last_failure_at": None, "restore_held": False, "path": "SECRET",
+    })
+    with factory() as db:
+        result = infra._backup(db, Settings(_env_file=None))
+        assert result["status"] == "stale" and result["label"] == "Резервная копия устарела"
+        assert "SECRET" not in str(result)
+    engine.dispose()
+
+
 def test_notice_uses_only_saved_incidents_and_roles(local, monkeypatch):
     factory, settings, _ = local
     app = FastAPI()
@@ -123,13 +178,16 @@ def test_notice_uses_only_saved_incidents_and_roles(local, monkeypatch):
     @app.middleware("http")
     async def authorize_test_request(request: Request, call_next):
         if role := request.headers.get("x-test-role"):
-            request.state.auth_user = SimpleNamespace(role=role)
+            granted = request.headers.get("x-test-permissions")
+            request.state.auth_user = Principal(1, "tester", "Тест", role,
+                                                permissions=PRESETS[role] if granted is None else frozenset(granted.split(",")))
         return await call_next(request)
     client = TestClient(app)
     try:
         for path in ("/api/infrastructure/status", "/api/infrastructure/notice"):
             assert client.get(path).status_code == 403
             assert client.get(path, headers={"x-test-role": "employee"}).status_code == 403
+            assert client.get(path, headers={"x-test-role": "manager", "x-test-permissions": "chats,reports"}).status_code == 403
             assert client.get(path, headers={"x-test-role": "developer"}).status_code == 200
             assert client.get(path, headers={"x-test-role": "manager"}).status_code == 200
         result = client.get("/api/infrastructure/notice", headers={"x-test-role": "developer"})

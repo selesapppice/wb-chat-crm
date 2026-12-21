@@ -16,7 +16,7 @@ from uuid import UUID, uuid4
 import httpx
 
 if TYPE_CHECKING:
-    from playwright.async_api import Browser, BrowserContext, Page
+    pass
 
 from app.adspower_capture import install_adspower_capture
 from app.config import get_settings

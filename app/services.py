@@ -13,8 +13,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .config import Settings
-from .account_registry import official_supplier_id, reserve_registry_write
+from .account_registry import ACCOUNT_SPECS, official_supplier_id, reserve_registry_write
 from .chat_delivery import record_committed
+from .chat_events import _pick, _chat_id, _event_text, _explicit_event_senders, _confirmed_buyer_message
 from .chat_read_coverage import begin_read_coverage, reconcile_unread
 from .customer_media import fill_missing_media, has_media_source
 from .case_services import cache_order_batch, cache_order_from_chat
@@ -26,13 +27,6 @@ from .secret_store import TokenStoreError, load_token
 from .wb_rate_limits import wb_http_status, WBQuotaWait, wb_quota_tier
 from .wb_client import WBChatClient
 from .wb_token_identity import TokenIdentityError, check_account_binding, declared_seller_id, seller_and_expiry
-
-
-ACCOUNT_SPECS = (
-    ("zhelezoglo", "ИП Железогло М. В.", "WB_TOKEN_ZHELEZOGLO"),
-    ("darashina", "ИП Дарашина Е. В.", "WB_TOKEN_DARASHINA"),
-    ("pobeda", "ИП Победа С. С.", "WB_TOKEN_POBEDA"),
-)
 
 
 @dataclass(frozen=True)
@@ -106,6 +100,7 @@ def account_token(settings: Settings, account_id: str) -> str:
 def ensure_accounts(session: Session, settings: Settings) -> None:
     for account_id, name, token_env in ACCOUNT_SPECS:
         account = session.get(Account, account_id)
+        name = settings.cabinet_directory.get(account_id, "").strip() or (account and account.name) or name
         token = official_credential(session, settings, account_id).token if not settings.demo_mode else ""
         activation = session.get(CabinetReadActivation, account_id)
         enabled = account_id in settings.active_account_ids or bool(
@@ -225,14 +220,6 @@ def _seed_account_chats(session: Session, account_id: str) -> None:
             chat.preview = text
 
 
-def _pick(data: dict[str, Any], *keys: str, default: Any = None) -> Any:
-    for key in keys:
-        value = data.get(key)
-        if value not in (None, ""):
-            return value
-    return default
-
-
 def _known_datetime(value: Any) -> datetime | None:
     if isinstance(value, datetime):
         return value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
@@ -275,10 +262,6 @@ def _safe_error(exc: Exception, token: str) -> str:
     return value.replace(token, "[токен скрыт]") if token else value
 
 
-def _chat_id(data: dict[str, Any]) -> str:
-    return str(_pick(data, "chatID", "chatId", "chat_id", "id", default=""))
-
-
 def _event_chat_id(data: dict[str, Any]) -> str:
     chat = data.get("chat")
     if isinstance(chat, dict):
@@ -305,27 +288,6 @@ def _sender(event: dict[str, Any]) -> str:
     if raw in {"system", "service"}:
         return "system"
     return "buyer"
-
-
-def _event_text(event: dict[str, Any]) -> str:
-    value = _pick(event, "message", "text", "body", default="")
-    if isinstance(value, dict):
-        value = _pick(value, "text", "message", default="")
-    return str(value or "")
-
-
-def _explicit_event_senders(event):
-    # WB source identifies the client platform, not the author. Require an
-    # explicit sender; preserve rejection of conflicting legacy role aliases.
-    senders = {str(event[k]).strip().lower() for k in ("sender", "senderType")
-               if event.get(k) not in (None, "")}
-    source = str(event.get("source") or "").strip().lower()
-    platforms = {"android", "ios", "rusite", "seller-portal", "seller-public-api"}
-    if source and source not in platforms:
-        senders.add(source)
-    if not any(event.get(k) for k in ("sender", "senderType")):
-        return set()
-    return senders
 
 
 def _original_media_event(event, chat_id, row):
@@ -380,33 +342,6 @@ def _refresh_replayed_media(session, account_id, replays, chats_by_wb_id):
                     mark_media_changed(row.chat)
                 changed.add(row.chat_id)
     return changed
-
-
-def _confirmed_buyer_message(event: dict, wb_chat_id: str) -> bool:
-    # Unknown senders historically display as buyers. That fallback must never
-    # reopen an employee's report. A service event or a bare chat summary cannot either.
-    senders = _explicit_event_senders(event)
-    if not senders or any(s not in {"buyer", "client", "customer"} for s in senders):
-        return False
-    if event.get("eventType") and str(event["eventType"]).lower() != "message":
-        return False
-    chat_ref = str(_pick(event, "chatID", "chatId", "chat_id", default=""))
-    nested = event.get("chat")
-    nested_ref = _chat_id(nested) if isinstance(nested, dict) else ""
-    if {s for s in (chat_ref, nested_ref) if s} != {wb_chat_id}:
-        return False
-    if not _pick(event, "eventID", "eventId", "event_id", "id"):
-        return False
-    message = _pick(event, "message", "text", "body")
-    content = _pick(message, "text", "message") if isinstance(message, dict) else message
-    if isinstance(content, str) and content.strip():
-        return True
-    attachments = event.get("files") or event.get("attachments")
-    if isinstance(message, dict):
-        attachments = message.get("attachments") or message.get("files") or attachments
-    if isinstance(attachments, dict):
-        return any(attachments.get(k) for k in ("files", "images", "videos"))
-    return isinstance(attachments, list) and bool(attachments)
 
 
 def _good_card(data: dict[str, Any]) -> dict[str, Any]:
@@ -524,8 +459,8 @@ async def sync_account(session: Session, settings: Settings, account_id: str) ->
                 try:
                     page = await client.get_events(cursor)
                 except Exception as exc:
-                    # No data arrived. A local quota wait must not advance last_sync_at.
-                    if isinstance(exc, WBQuotaWait) and not full_snapshot and not wb_events:
+                    # No successful page or snapshot to persist. Keep the last sync time.
+                    if not full_snapshot and not wb_events:
                         raise
                     interruption = "page_read"
                     events_error = _safe_error(exc, token)[:1000] or "Не удалось прочитать страницу событий WB"

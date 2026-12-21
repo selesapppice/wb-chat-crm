@@ -15,7 +15,13 @@ from .models import Account, CabinetReadActivation, CabinetReadBinding, CabinetR
 from .wb_token_identity import TokenIdentityError
 
 
-LEGACY_ACCOUNT_IDS = ("zhelezoglo", "darashina", "pobeda")
+ACCOUNT_SPECS = (
+    ("zhelezoglo", "Кабинет 1", "WB_TOKEN_ZHELEZOGLO"),
+    ("darashina", "Кабинет 2", "WB_TOKEN_DARASHINA"),
+    ("pobeda", "Кабинет 3", "WB_TOKEN_POBEDA"),
+)
+LEGACY_ACCOUNT_IDS = tuple(key for key, _, _ in ACCOUNT_SPECS)
+LEGACY_DISPLAY_NAMES = {key: label for key, label, _ in ACCOUNT_SPECS}
 
 
 def registered_account_id(supplier_id: UUID) -> str:

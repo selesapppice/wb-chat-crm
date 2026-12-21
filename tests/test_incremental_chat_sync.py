@@ -11,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 from app import services
 from app.config import Settings
 from app.database import Base
+from read_cabinet_fixture import bind_fixture, fixture_token_for
 from app.models import Account, Chat, Message, OrderSnapshot, SyncLog, SyncState, utcnow
 from app.chat_sync_metrics import chat_sync_metrics
 from app.repositories import AccountRepository
@@ -29,11 +30,12 @@ def card(wid, price):
 def pilot(tmp_path, monkeypatch):
     url = f"sqlite:///{tmp_path / 'pilot.sqlite3'}"
     config = Settings(_env_file=None, app_mode="live", active_accounts=ACCOUNT,
-                      wb_token_zhelezoglo="fake", database_url=url, backup_enabled=False)
+                      wb_token_zhelezoglo=fixture_token_for(ACCOUNT), database_url=url, backup_enabled=False)
     engine = create_engine(url)
     Base.metadata.create_all(engine)
     sessions = sessionmaker(engine, autoflush=False, expire_on_commit=False)
     with sessions.begin() as db:
+        bind_fixture(db, ACCOUNT)
         db.add(Account(id=ACCOUNT, name="Пилот", token_env="TEST", sync_cursor="start"))
         db.add_all([Chat(account_id=ACCOUNT, wb_chat_id=wid, raw_json=json.dumps(card(wid, 100)))
                     for wid in ("a", "b")])
@@ -165,6 +167,19 @@ def test_incremental_failure_rolls_back_messages_and_cursor(pilot, monkeypatch):
         assert db.scalar(select(func.count(Message.id))) == 1
 
 
+def test_history_batches_commit_complete_wb_pages_and_resume(pilot):
+    events = [{"chatID": "a", "eventID": f"evt-{i}", "sender": "buyer", "message": str(i)}
+              for i in range(3000)]
+    first = pilot.sync(EventPage(events, "3000"), expected="partial")
+    assert first["events"] == 3000 and first["more_events"]
+    second = pilot.sync(EventPage(events[-1:], "3001"), EventPage([], "3001"))
+    assert second["events"] == 0 and not second["more_events"]
+    assert pilot.cursors[-2:] == ["3000", "3001"]
+    with pilot.db() as db:
+        assert db.scalar(select(func.count(Message.id))) == 3000
+        assert db.get(Account, ACCOUNT).sync_cursor == "3001"
+
+
 def test_large_history_resumes_from_committed_page_before_claiming_success(pilot):
     def page(n):
         return EventPage([{"chatID": "a", "eventID": f"evt-{n}", "sender": "buyer", "message": str(n)}], str(n))
@@ -221,3 +236,18 @@ def test_large_event_batch_uses_bounded_lookup(pilot):
         assert repo.chats_by_wb_id(set()) == {} and not statements
         assert set(repo.chats_by_wb_id(ids)) == ids
         assert statements == [501, 501, 202]
+
+
+def test_first_page_timeout_is_not_a_successful_poll(pilot):
+    pilot.sync(EventPage([], "100"))
+    with pilot.db() as db:
+        previous = db.get(Account, ACCOUNT).last_sync_at
+    assert previous is not None
+    with pytest.raises(TimeoutError):
+        pilot.sync(TimeoutError("fixture"))
+    with pilot.db() as db:
+        account = db.get(Account, ACCOUNT)
+        assert account.status == "error"
+        assert account.last_sync_at == previous
+        assert account.sync_cursor == "100"
+        assert db.scalar(select(SyncLog.status).order_by(SyncLog.id.desc())) == "error"
