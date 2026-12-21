@@ -6,7 +6,7 @@ from app.models import Account
 from app.question_repository import QuestionSnapshot, merge_question_fields, question_fields
 from app.question_answer_evidence import answer_state, answer_state_sql
 from app.internal_adapters import _apply_questions
-from app.analytics_overview import overview, overview_records, Window
+from app.analytics_overview import overview, Window
 from app.question_catalog import conditions, question_page
 
 NOW=datetime(2026,12,7,9,tzinfo=timezone.utc)

@@ -75,9 +75,7 @@ def _declared_tier(payload):
 
 
 def wb_quota_tier(token: str) -> str:
-    """Independent verification is not wired. Claims inform display and restrictions,
-    and never grant an elevated quota.
-    """
+    """Conservative default. Only clients with separate seller-info proof may use shorter intervals."""
     payload = _claims(token)
     if payload.get("t") is True or payload.get("acc") == 2:
         return "test"

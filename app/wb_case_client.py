@@ -199,7 +199,7 @@ def sale_items(payload: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 class WBCaseClient:
-    """Клиент источников карточки обращения; запись возможна только отдельным методом возврата."""
+    """Чтение обращений WB и однократная запись по подтверждённому действию сотрудника."""
 
     def __init__(
         self,
@@ -219,6 +219,24 @@ class WBCaseClient:
         self._client: httpx.AsyncClient | None = None
         self._tier = wb_quota_tier(self.token)
         self._communication_gets = frozenset()
+        self._case_routes = frozenset()
+
+    def verify_case_quota(self, account_id, settings, kind, *, read_only=False):
+        """Only pace the selected methods. Background readers never enable short write intervals."""
+        from .product_report_access import cached_case_seller, FEEDBACK_API, RETURNS_API
+
+        self._case_routes = frozenset()
+        base = self.returns_base_url if kind == "return" else self.feedbacks_base_url
+        if (base != (RETURNS_API if kind == "return" else FEEDBACK_API)
+                or not cached_case_seller(account_id, self.token, settings, kind)):
+            raise WBAPIError("Не удалось подтвердить продавца и адрес API для этой операции WB.")
+        routes = {
+            "review": (("GET", "feedback"), ("POST", "feedbacks/answer")),
+            "question": (("GET", "question"), ("PATCH", "questions")),
+            "return": (("GET", "claims"), ("PATCH", "claim")),
+        }
+        self._case_routes = frozenset((self.token, method, f"{base}/api/v1/{path}") for method, path in routes[kind]
+                                      if not read_only or method == "GET")
 
     def verify_communication_reads(self, account_id, settings):
         from .product_report_access import cached_communication_seller, FEEDBACK_API
@@ -245,14 +263,15 @@ class WBCaseClient:
         if self._tier == "test":
             raise WBCaseHTTPError(403, "Тестовый токен не используется для рабочих данных WB.")
         premium = self._tier in ("personal", "service")
+        verified_case = (self.token, method, url) in self._case_routes
         if url.startswith(f"{self.feedbacks_base_url}/"):
             group = "feedbacks_questions"
             verified_read = method == "GET" and url in self._communication_gets
-            minimum_interval = 0.40 if verified_read else 0.35 if premium else 720.05
+            minimum_interval = 0.40 if verified_read or verified_case else 0.35 if premium else 720.05
         elif url.startswith(f"{self.returns_base_url}/"):
             # WB does not confirm independent quotas for listing and deciding claims.
             group = "returns"
-            minimum_interval = 3.05 if premium else 3600.05
+            minimum_interval = 3.05 if premium or verified_case else 3600.05
         elif url.startswith(f"{self.statistics_base_url}/"):
             group = "supplier_sales"
             minimum_interval = 60.05 if premium else 7200.05

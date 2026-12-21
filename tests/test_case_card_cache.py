@@ -34,7 +34,7 @@ def test_case_card_uses_only_cached_product_order_and_review():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
     with Session(engine, expire_on_commit=False) as session:
-        session.add(Account(id="zhelezoglo", name="ИП Железогло М. В.", token_env="TOKEN"))
+        session.add(Account(id="zhelezoglo", name="ИП Тестовый Б. Б.", token_env="TOKEN"))
         session.flush()
         chat = Chat(
             account_id="zhelezoglo",
@@ -182,7 +182,7 @@ def test_order_is_never_linked_to_chat_only_by_nm_id():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
     with Session(engine, expire_on_commit=False) as session:
-        session.add(Account(id="zhelezoglo", name="ИП Железогло М. В.", token_env="TOKEN"))
+        session.add(Account(id="zhelezoglo", name="ИП Тестовый Б. Б.", token_env="TOKEN"))
         session.flush()
         chat = Chat(
             account_id="zhelezoglo",
@@ -245,6 +245,8 @@ def test_return_actions_accept_strings_and_objects_without_guessing_codes():
 
 
 def test_feedback_sync_preserves_first_seen_version(monkeypatch):
+    # Data-merging test with a fake provider; quota refusal has independent regression coverage.
+    monkeypatch.setattr("app.wb_case_client.wb_quota_tier", lambda _: "personal")
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
     payload = [{
@@ -274,7 +276,7 @@ def test_feedback_sync_preserves_first_seen_version(monkeypatch):
     monkeypatch.setattr(case_services, "WBCaseClient", FakeCaseClient)
     settings = Settings(_env_file=None, app_mode="live", feedback_cache_minutes=1)
     with Session(engine, expire_on_commit=False) as session:
-        session.add(Account(id="pobeda", name="ИП Победа С. С.", token_env="TOKEN"))
+        session.add(Account(id="pobeda", name="ИП Учебный В. В.", token_env="TOKEN"))
         session.flush()
         chat = Chat(
             account_id="pobeda",
@@ -318,6 +320,8 @@ def test_feedback_sync_preserves_first_seen_version(monkeypatch):
 
 
 def test_return_sync_links_claim_to_chat_by_srid(monkeypatch):
+    # Data-merging test with a fake provider; quota refusal has independent regression coverage.
+    monkeypatch.setattr("app.wb_case_client.wb_quota_tier", lambda _: "personal")
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
 
@@ -346,7 +350,7 @@ def test_return_sync_links_claim_to_chat_by_srid(monkeypatch):
     monkeypatch.setattr(case_services, "WBCaseClient", FakeCaseClient)
     settings = Settings(_env_file=None, app_mode="live", return_cache_minutes=1)
     with Session(engine, expire_on_commit=False) as session:
-        session.add(Account(id="pobeda", name="ИП Победа С. С.", token_env="TOKEN"))
+        session.add(Account(id="pobeda", name="ИП Учебный В. В.", token_env="TOKEN"))
         session.flush()
         chat = Chat(
             account_id="pobeda",
@@ -408,7 +412,7 @@ def test_historical_return_is_linked_by_srid_without_actions(monkeypatch):
     monkeypatch.setattr(case_services, "WBCaseClient", FakeCaseClient)
     settings = Settings(_env_file=None, app_mode="live", return_history_cache_minutes=1)
     with Session(engine, expire_on_commit=False) as session:
-        session.add(Account(id="pobeda", name="ИП Победа С. С.", token_env="TOKEN"))
+        session.add(Account(id="pobeda", name="ИП Учебный В. В.", token_env="TOKEN"))
         session.flush()
         chat = Chat(
             account_id="pobeda",
@@ -447,7 +451,7 @@ def test_full_claim_takes_priority_over_historical_return():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
     with Session(engine, expire_on_commit=False) as session:
-        session.add(Account(id="pobeda", name="ИП Победа С. С.", token_env="TOKEN"))
+        session.add(Account(id="pobeda", name="ИП Учебный В. В.", token_env="TOKEN"))
         session.flush()
         chat = Chat(
             account_id="pobeda",

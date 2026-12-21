@@ -566,10 +566,12 @@ function replyEditor(kind, item) {
     }
   }
   const locked = memory.pending || memory.conflict ? "disabled" : "";
+  const isQuestion = kind === "question";
   const reviewState = kind === "review" ? WbReviewWorkspace.answerState(item) : null;
   const alreadyAnswered = kind === "review" ? reviewState === "answered" : Boolean(item.is_answered || item.answer_text);
+  const unconfirmedQuestion = isQuestion && !alreadyAnswered && item.is_answered !== false;
   const uncertainHistory = reviewState === "unknown" && Boolean(item.previous_seller_answer);
-  const canSend = Boolean(state.meta?.reply_actions?.[item.account_id]?.[kind]) && !alreadyAnswered
+  const canSend = Boolean(state.meta?.reply_actions?.[item.account_id]?.[kind]) && !alreadyAnswered && !unconfirmedQuestion
     && reviewState !== "rating_only" && !uncertainHistory && !item.reply_action_status;
   const actionLabels = {pending: "Идёт отправка", indeterminate: "Результат отправки уточняется",
     accepted_unverified: "WB принял запрос", verified: "WB подтвердил ответ"};
@@ -577,10 +579,10 @@ function replyEditor(kind, item) {
   const sendStatus = item.reply_action_status
     ? `${actionLabels[item.reply_action_status] || "Попытка отправки сохранена"}${destination}. Повторная отправка закрыта.`
     : alreadyAnswered ? "Ответ уже сохранён в WB."
+    : unconfirmedQuestion ? "WB не подтвердил, что вопрос без ответа. Пока можно только подготовить черновик."
     : reviewState === "rating_only" ? "Для оценки без текста ИИ и отправка в WB недоступны."
     : uncertainHistory ? "В CRM есть прежний ответ. До уточнения статуса в WB отправка закрыта."
     : "Для отправки нужны вход в CRM и доступ кабинета к ответам WB.";
-  const isQuestion = kind === "question";
   const sendButton = (audience, label) => `<button type="button" class="${canSend ? "draft-send" : "draft-send-disabled"}" data-open-send="${audience}" ${canSend ? "" : "disabled"}>${label}</button>`;
   return `<details class="reply-editor" data-draft-editor data-kind="${kind}" data-account-id="${escapeHtml(item.account_id)}" data-source-id="${escapeHtml(sourceId)}" ${memory?.open ? "open" : ""}>
     <summary>${draftHeading(memory)}<span>Только в CRM</span></summary>

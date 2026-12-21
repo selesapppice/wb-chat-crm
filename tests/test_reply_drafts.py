@@ -1,6 +1,7 @@
 """Local-only reply drafts and fake WB responses; no live WB requests."""
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from threading import Barrier
 
 import httpx
@@ -8,6 +9,8 @@ import base64
 import json
 import time
 from types import SimpleNamespace
+from uuid import uuid4
+from read_cabinet_fixture import fixture_token_for
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
@@ -18,7 +21,7 @@ from starlette.requests import Request
 
 from app.config import Settings
 from app.database import Base
-from app.models import Account, InternalWbAccountBinding, ReplyActionLog, ReplyDraft, ReviewSnapshot
+from app.models import Account, CabinetWritePermission, InternalWbAccountBinding, ReplyActionLog, ReplyDraft, ReviewSnapshot
 from app.question_repository import QuestionSnapshot
 from app.wb_case_client import WBCaseClient
 from app.wb_client import WBAPIError
@@ -58,8 +61,8 @@ def test_drafts_persist_for_exact_account_and_verified_source_only():
     Base.metadata.create_all(engine)
     with Session(engine) as db:
         db.add_all([
-            Account(id="zhelezoglo", name="Железогло", token_env="A"),
-            Account(id="darashina", name="Дарашина", token_env="B"),
+            Account(id="zhelezoglo", name="Тестовый", token_env="A"),
+            Account(id="darashina", name="Демо", token_env="B"),
         ])
         db.flush()
         db.add_all([
@@ -69,15 +72,15 @@ def test_drafts_persist_for_exact_account_and_verified_source_only():
         ])
         db.commit()
         request = local_request()
-        result = save_reply_draft("review", "zhelezoglo", "same-id", ReplyDraftBody(text=" Ответ Железогло "), request, db)
+        result = save_reply_draft("review", "zhelezoglo", "same-id", ReplyDraftBody(text=" Ответ Тестовый "), request, db)
         assert result["sent_to_wb"] is False
-        assert result["text"] == "Ответ Железогло"
-        save_reply_draft("review", "darashina", "same-id", ReplyDraftBody(text="Ответ Дарашиной"), request, db)
+        assert result["text"] == "Ответ Тестовый"
+        save_reply_draft("review", "darashina", "same-id", ReplyDraftBody(text="Ответ демопродавцу"), request, db)
         save_reply_draft("question", "zhelezoglo", "question-1", ReplyDraftBody(text="Ответ на вопрос"), request, db)
-        assert get_reply_draft("review", "zhelezoglo", "same-id", db)["text"] == "Ответ Железогло"
-        assert get_reply_draft("review", "darashina", "same-id", db)["text"] == "Ответ Дарашиной"
+        assert get_reply_draft("review", "zhelezoglo", "same-id", db)["text"] == "Ответ Тестовый"
+        assert get_reply_draft("review", "darashina", "same-id", db)["text"] == "Ответ демопродавцу"
         assert workspace_questions(db=db, account_id="zhelezoglo", answered=None, q="")["items"][0]["draft_text"] == "Ответ на вопрос"
-        assert workspace_reviews(db=db, account_id="darashina", rating=None, q="")["items"][0]["draft_text"] == "Ответ Дарашиной"
+        assert workspace_reviews(db=db, account_id="darashina", rating=None, q="")["items"][0]["draft_text"] == "Ответ демопродавцу"
         assert len(db.scalars(select(ReplyDraft)).all()) == 3
         with pytest.raises(HTTPException) as missing:
             save_reply_draft("question", "darashina", "question-1", ReplyDraftBody(text="Чужой"), request, db)
@@ -87,9 +90,9 @@ def test_drafts_persist_for_exact_account_and_verified_source_only():
         assert excluded.value.status_code == 404
         assert delete_reply_draft("review", "zhelezoglo", "same-id", request, db, result["revision"])["sent_to_wb"] is False
         assert get_reply_draft("review", "zhelezoglo", "same-id", db)["text"] == ""
-        assert get_reply_draft("review", "darashina", "same-id", db)["text"] == "Ответ Дарашиной"
+        assert get_reply_draft("review", "darashina", "same-id", db)["text"] == "Ответ демопродавцу"
     with Session(engine) as db:
-        assert get_reply_draft("review", "darashina", "same-id", db)["text"] == "Ответ Дарашиной"
+        assert get_reply_draft("review", "darashina", "same-id", db)["text"] == "Ответ демопродавцу"
 
 
 @pytest.mark.parametrize("kind", ["review", "question"])
@@ -141,7 +144,7 @@ def test_simultaneous_draft_creates_and_updates_have_one_winner(tmp_path):
             base = get_reply_draft(*args, db)["revision"]
         barrier = Barrier(2)
 
-        def write(number):
+        def write(number, edit=edit, base=base, barrier=barrier):
             with Session(engine) as db:
                 body = ReplyDraftBody(text=f"{edit} {number}", base_revision=base)
                 barrier.wait(timeout=5)
@@ -171,7 +174,7 @@ def test_drafts_do_not_cross_employee_sessions():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
     with Session(engine) as db:
-        db.add(Account(id="zhelezoglo", name="Железогло", token_env="A"))
+        db.add(Account(id="zhelezoglo", name="Тестовый", token_env="A"))
         db.add(ReviewSnapshot(account_id="zhelezoglo", feedback_id="review-1"))
         db.commit()
         first, second = user_request(11), user_request(12)
@@ -196,7 +199,7 @@ def test_draft_http_route_updates_local_card_only():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
     with Session(engine) as db:
-        db.add(Account(id="zhelezoglo", name="Железогло", token_env="A"))
+        db.add(Account(id="zhelezoglo", name="Тестовый", token_env="A"))
         db.add(ReviewSnapshot(account_id="zhelezoglo", feedback_id="review-1"))
         db.commit()
         api = FastAPI()
@@ -222,13 +225,17 @@ class FakeHttpClient:
 
 
 def case_client(fake):
-    client = WBCaseClient("fake-token", "https://feedbacks-api.wildberries.ru",
+    client = WBCaseClient(fixture_token_for(str(uuid4())), "https://feedbacks-api.wildberries.ru",
                           "https://marketplace-api.wildberries.ru")
     client._client = fake
     return client
 
 
-def test_official_reply_methods_use_exact_payload_and_one_attempt():
+def test_official_reply_methods_use_exact_payload_and_one_attempt(monkeypatch):
+    # Payload/one-attempt contract only. Shared pacing is covered in quota transport tests.
+    async def reserved(*args, **kwargs):
+        return None
+    monkeypatch.setattr("app.wb_case_client.acquire_wb_slot", reserved)
     assert Settings.model_fields["allow_review_answers"].default is False
     assert Settings.model_fields["allow_question_answers"].default is False
     fake = FakeHttpClient()
@@ -276,6 +283,9 @@ class FakeWB:
         self.question_answer = None
         self.question_state = "suppliersPortalSynch"
 
+    def verify_case_quota(self, account_id, settings, kind):
+        assert account_id == "zhelezoglo" and kind in ("review", "question")
+
     async def __aenter__(self):
         return self
 
@@ -311,16 +321,19 @@ def reply_session():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
     db = Session(engine)
-    db.add(Account(id="zhelezoglo", name="Железогло", token_env="A"))
+    db.add(Account(id="zhelezoglo", name="Тестовый", token_env="A"))
     db.flush()
     db.add(InternalWbAccountBinding(account_id="zhelezoglo", supplier_id=SELLER_ID))
     db.add(ReviewSnapshot(account_id="zhelezoglo", feedback_id="review-1"))
-    db.add(QuestionSnapshot(account_id="zhelezoglo", question_id="question-1", text="Вопрос"))
+    db.add(QuestionSnapshot(account_id="zhelezoglo", question_id="question-1", text="Вопрос",
+                            answer_evidence="unanswered", wb_indicators="test"))
     db.commit()
     return db
 
 
 def enable_fake_reply(monkeypatch, token, *, review=True, question=True, wb_type=FakeWB):
+    # These synthetic handler tests begin after independent quota verification.
+    monkeypatch.setattr("app.product_report_access.cached_case_seller", lambda *_: True)
     settings = SimpleNamespace(demo_mode=False, allow_review_answers=review, allow_question_answers=question,
                                wb_feedbacks_api_base_url="https://feedbacks-api.wildberries.ru",
                                wb_marketplace_api_base_url="https://marketplace-api.wildberries.ru")
@@ -355,6 +368,47 @@ def test_manual_official_reply_requires_write_rights_and_exact_confirmation(monk
         assert wrong.value.status_code == 409 and FakeWB.calls == []
 
 
+@pytest.mark.parametrize("kind,source", [("review", "review-1"), ("question", "question-1")])
+def test_server_reply_requires_exact_account_and_action_permission(monkeypatch, kind, source):
+    with reply_session() as db:
+        FakeWB.calls = []
+        enable_fake_reply(monkeypatch, fake_token(1 << 7))
+        workspace_modules.get_settings().public_origin = "https://crm.example.test"
+        body = SendReplyBody(text="Тестовый ответ", confirmation=source)
+        db.add(CabinetWritePermission(account_id="zhelezoglo", kind="chat", enabled=True))
+        db.commit()
+        with pytest.raises(HTTPException) as blocked:
+            run_immediate(send_official_reply(kind, "zhelezoglo", source, body, user_request(1), db))
+        assert blocked.value.status_code == 403 and FakeWB.calls == []
+        db.add(CabinetWritePermission(account_id="zhelezoglo", kind=kind, enabled=True))
+        db.commit()
+        FakeWB.answer_error = False
+        assert run_immediate(send_official_reply(kind, "zhelezoglo", source, body, user_request(1), db))["verified"]
+
+
+def test_reply_revoked_during_provider_preflight_never_writes(monkeypatch):
+    with reply_session() as db:
+        class RevokedWB(FakeWB):
+            async def get_feedback(self, source_id):
+                result = await super().get_feedback(source_id)
+                permission = db.get(CabinetWritePermission, ("zhelezoglo", "review"))
+                permission.enabled = False
+                db.commit()
+                return result
+
+        FakeWB.calls = []
+        enable_fake_reply(monkeypatch, fake_token(1 << 7), wb_type=RevokedWB)
+        workspace_modules.get_settings().public_origin = "https://crm.example.test"
+        db.add(CabinetWritePermission(account_id="zhelezoglo", kind="review", enabled=True))
+        db.commit()
+        with pytest.raises(HTTPException) as blocked:
+            run_immediate(send_official_reply("review", "zhelezoglo", "review-1",
+                                              SendReplyBody(text="Спасибо", confirmation="review-1"), user_request(1), db))
+        assert blocked.value.status_code == 403
+        assert FakeWB.calls == [("get_feedback", "review-1")]
+        assert db.scalar(select(ReplyActionLog.id)) is None
+
+
 def test_manual_official_reply_is_one_shot_verified_and_deduplicated(monkeypatch):
     db = reply_session()
     with db:
@@ -374,6 +428,59 @@ def test_manual_official_reply_is_one_shot_verified_and_deduplicated(monkeypatch
                                               user_request(2), db))
         assert duplicate.value.status_code == 409 and len(FakeWB.calls) == 3
         assert db.scalar(select(ReplyActionLog.status)) == "verified"
+        db.expire_all()
+        item = workspace_questions(db, account_id="zhelezoglo", question_id="question-1", request=user_request(1))["items"][0]
+        assert item["is_answered"] and item["answer_text"] == "Публичный ответ" and item["state"] == "wbRu"
+        assert item["answer_state"] == "answered" and item["text"] == "Вопрос"
+        assert db.scalar(select(QuestionSnapshot.wb_indicators)) is None
+
+
+def submit_question(db):
+    return run_immediate(send_official_reply("question", "zhelezoglo", "question-1",
+        SendReplyBody(text="Ответ", confirmation="question-1"), user_request(1), db))
+
+
+@pytest.mark.parametrize("evidence", [None, "unknown", "answered"])
+def test_question_without_local_evidence_is_blocked_before_provider(monkeypatch, evidence):
+    with reply_session() as db:
+        monkeypatch.setattr(FakeWB, "calls", [])
+        enable_fake_reply(monkeypatch, fake_token(1 << 7))
+        db.scalar(select(QuestionSnapshot)).answer_evidence = evidence
+        db.commit()
+        with pytest.raises(HTTPException) as exc:
+            submit_question(db)
+        assert exc.value.status_code == 409 and FakeWB.calls == []
+        assert db.scalar(select(ReplyActionLog)) is None
+
+
+@pytest.mark.parametrize("fields", [
+    {}, {"answer": {}}, {"answer": ""}, {"answer": None, "isAnswered": "false"},
+    {"answer": None, "isAnswered": True}, {"answer": {"text": "уже есть"}, "isAnswered": False},
+])
+def test_incomplete_or_contradictory_question_preflight_cannot_post(monkeypatch, fields):
+    class Incomplete(FakeWB):
+        async def get_question(self, source_id):
+            self.calls.append(("get_question", source_id))
+            return {"data": {"id": source_id, **fields}}
+    with reply_session() as db:
+        monkeypatch.setattr(FakeWB, "calls", [])
+        enable_fake_reply(monkeypatch, fake_token(1 << 7), wb_type=Incomplete)
+        with pytest.raises(HTTPException) as exc:
+            submit_question(db)
+        assert exc.value.status_code == 409 and FakeWB.calls == [("get_question", "question-1")]
+        assert db.scalar(select(ReplyActionLog)) is None
+
+
+def test_newer_question_snapshot_wins_over_delayed_verification():
+    with reply_session() as db:
+        now = datetime.now(timezone.utc)
+        row = db.scalar(select(QuestionSnapshot))
+        row.last_seen_at, row.answer_text = now + timedelta(minutes=1), "Новая редакция"
+        db.commit()
+        workspace_modules._store_verified_question_answer(db, row.account_id, row.question_id,
+            {"id": row.question_id, "answer": {"text": "Прежний текст"}, "state": "wbRu"}, now)
+        db.commit()
+        assert row.answer_text == "Новая редакция"
 
 
 @pytest.mark.parametrize("returned_state,expected", [(None, "verified"), ("wbRu", "accepted_unverified")])
@@ -397,6 +504,7 @@ def test_author_answer_checks_scope_state_and_deduplicates_both_audiences(monkey
                                 ("get_question", "question-1")]
         audit = db.scalar(select(ReplyActionLog))
         assert (audit.audience, audit.status) == ("author", expected)
+        assert db.scalar(select(QuestionSnapshot.answer_text)) is None
         with pytest.raises(HTTPException) as duplicate:
             run_immediate(send_official_reply("question", "zhelezoglo", body.confirmation,
                                               body.model_copy(update={"audience": "public"}), user_request(1), db))
@@ -453,3 +561,17 @@ def test_timeout_records_indeterminate_and_never_resends(monkeypatch):
                                               SendReplyBody(text="Спасибо", confirmation="review-1"), user_request(1), db))
         assert blocked.value.status_code == 409 and len(FakeWB.calls) == 2
     FakeWB.answer_error = False
+
+
+def test_local_quota_before_review_write_keeps_request_retryable(monkeypatch):
+    from app.wb_rate_limits import WBQuotaWait
+
+    class Limited(FakeWB):
+        async def answer_feedback(self, *args, **kwargs):
+            raise WBQuotaWait(720)
+    with reply_session() as db:
+        enable_fake_reply(monkeypatch, fake_token(1 << 7), wb_type=Limited)
+        with pytest.raises(WBQuotaWait) as err:
+            run_immediate(send_official_reply("review", "zhelezoglo", "review-1",
+                SendReplyBody(text="Тестовый ответ", confirmation="review-1"), user_request(1), db))
+        assert err.value.seconds == 720 and db.scalar(select(ReplyActionLog)) is None

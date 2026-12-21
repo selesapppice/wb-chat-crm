@@ -13,7 +13,7 @@ from sqlalchemy.orm import sessionmaker
 from app import main as main_module
 from app.config import Settings
 from app.database import Base
-from app.models import Account, Chat, InternalWbAccountBinding, ReturnActionLog, ReturnSnapshot, User
+from app.models import Account, CabinetWritePermission, Chat, InternalWbAccountBinding, ReturnActionLog, ReturnSnapshot, User
 from app.return_decisions import ReturnDecisionBody, _reserve
 from app.user_auth import AUTH_COOKIE, issue_session
 from app.wb_case_client import WBCaseClient, WBCaseHTTPError
@@ -45,6 +45,9 @@ class FakeCaseClient:
         self.writes = []
         self.reads = []
 
+    def verify_case_quota(self, account_id, settings, kind, *, read_only=False):
+        assert kind == "return"
+
     async def __aenter__(self):
         return self
 
@@ -65,6 +68,8 @@ class FakeCaseClient:
 
 @pytest.fixture
 def crm(tmp_path, monkeypatch):
+    # These synthetic write scenarios start after independent quota confirmation.
+    monkeypatch.setattr("app.product_report_access.cached_case_seller", lambda *_: True)
     engine = create_engine(f"sqlite:///{tmp_path / 'returns.db'}", connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
@@ -124,6 +129,41 @@ def test_return_requires_local_login_flag_bound_write_token_and_confirmation(crm
         settings.wb_token_zhelezoglo = invalid
         assert client.post(PATH, json=body()).status_code == 403
     assert not fake.reads and not fake.writes
+
+
+def test_server_return_permission_is_account_scoped_and_checked_after_preflight(crm):
+    client, _, factory, settings, fake = crm
+    settings.public_origin = "https://crm.example.test"
+    assert not client.get(PATH).json()["enabled"]
+    assert client.post(PATH, json=body()).status_code == 403
+    with factory.begin() as db:
+        db.add(CabinetWritePermission(account_id="zhelezoglo", kind="return", enabled=True))
+    assert client.get(PATH).json()["enabled"]
+    other_path = PATH.replace("zhelezoglo", "darashina")
+    assert client.post(other_path, json=body()).status_code == 403
+    original = fake.get_return_claim
+
+    async def revoke(number, *, is_archive):
+        response = await original(number, is_archive=is_archive)
+        with factory.begin() as db:
+            db.get(CabinetWritePermission, ("zhelezoglo", "return")).enabled = False
+        return response
+
+    fake.get_return_claim = revoke
+    assert client.post(PATH, json=body()).status_code == 403
+    assert len(fake.reads) == 1 and not fake.writes
+    with factory() as db:
+        assert db.query(ReturnActionLog).count() == 0
+
+
+def test_missing_quota_proof_disables_return_and_prevents_wb_call(crm, monkeypatch):
+    client, _, factory, _, fake = crm
+    monkeypatch.setattr("app.product_report_access.cached_case_seller", lambda *_: False)
+    assert not client.get(PATH).json()["enabled"]
+    assert client.post(PATH, json=body()).status_code == 409
+    assert not fake.reads and not fake.writes
+    with factory() as db:
+        assert db.query(ReturnActionLog).count() == 0
 
 
 @pytest.mark.parametrize("data", [body("rejectcustom", "reject"), body("rejectcustom", "reject", "short"),
@@ -306,11 +346,18 @@ def test_later_official_read_reconciles_received_reply_and_preserves_uncertain_o
     fake.patch_error = error
     fake.next_archive = None
     client.post(PATH, json=body())
-    async def read_list(*, is_archive):
-        return [claim(2, [])] if is_archive else []
-    fake.list_return_claims = read_list
+    async def read_page(*, is_archive, offset):
+        assert offset == 0
+        return ([claim(2, [])], 1) if is_archive else ([], 0)
+    fake.return_claim_page = read_page
     monkeypatch.setattr(case_services, "WBCaseClient", lambda *_args: fake)
     with factory() as db:
+        from datetime import timedelta
+        from app.models import SyncState, utcnow
+        first = asyncio.run(case_services.sync_return_cache(db, settings, "zhelezoglo", token()))
+        assert first["returns"] == 0 and first["partial"]
+        db.query(SyncState).filter_by(account_id="zhelezoglo", source="returns").one().last_sync_at = utcnow() - timedelta(hours=2)
+        db.commit()
         assert asyncio.run(case_services.sync_return_cache(db, settings, "zhelezoglo", token()))["returns"] == 1
     result = client.get(PATH).json()["result"]
     assert result["status"] == expected

@@ -23,13 +23,14 @@ from app.models import Account, CabinetRegistration, Chat, InternalWbAccountBind
 from app.question_repository import QuestionSnapshot
 from app.reply_templates import template_list
 from app.user_auth import Principal
+from app.access_control import PRESETS
 
 
 SIDS = tuple(UUID(int=i) for i in range(1, 5))
 FIRST, SECOND, DISABLED, UNREGISTERED = map(registered_account_id, SIDS)
 PILOTS = {"zhelezoglo", "darashina"}
 VISIBLE = PILOTS | {FIRST, SECOND}
-MANAGER = Principal(1, "test", "Проверка", "manager")
+MANAGER = Principal(1, "test", "Проверка", "manager", permissions=PRESETS["manager"], is_owner=True, owner_factor=True)
 
 
 @pytest.fixture
@@ -159,7 +160,12 @@ def _token(sid):
 
 
 def test_registration_alone_cannot_authorize_reply_or_return(database, monkeypatch):
-    settings = Settings(_env_file=None, app_mode="live", allow_question_answers=True, allow_return_actions=True)
+    from app.models import CabinetWritePermission
+
+    # Independent quota approval does not grant registration or write access.
+    monkeypatch.setattr("app.product_report_access.cached_case_seller", lambda *_: True)
+    settings = Settings(_env_file=None, app_mode="live", public_origin="https://crm-fixture.invalid",
+                        allow_question_answers=True, allow_return_actions=True)
     request = Request({"type": "http"})
     request.state.auth_user = MANAGER
     monkeypatch.setattr(workspace_modules, "get_settings", lambda: settings)
@@ -180,6 +186,12 @@ def test_registration_alone_cannot_authorize_reply_or_return(database, monkeypat
                 assert exc.value.status_code == code
 
         assert return_decisions.find_snapshot(db, settings, FIRST, "same-claim").account_id == FIRST
+        blocked(FIRST, 403)
+        # Even existing per-cabinet grants cannot waive registration, activation or browser pairing.
+        for key in (FIRST, DISABLED, UNREGISTERED):
+            db.add_all(CabinetWritePermission(account_id=key, kind=kind, enabled=True)
+                       for kind in ("question", "return"))
+        db.commit()
         blocked(FIRST, 403)
         binding = InternalWbAccountBinding(account_id=FIRST, supplier_id=str(SIDS[1]))
         db.add(binding)
@@ -232,7 +244,10 @@ def test_official_question_sync_only_opens_client_for_selected_registration(data
         for key in (DISABLED, UNREGISTERED, "pobeda"):
             assert sync(key)["skipped"] is True
         assert not calls
-        assert sync(FIRST)["questions"] == 1
-        assert set(calls) == {True, False}
+        first_page = sync(FIRST)
+        assert first_page["questions"] == 1 and first_page["partial"]
+        assert calls == [False]
+        assert sync(FIRST)["skipped"] == "quota"
+        assert calls == [False]
         assert db.scalars(select(QuestionSnapshot.account_id).where(
             QuestionSnapshot.question_id == "local-page")).all() == [FIRST]

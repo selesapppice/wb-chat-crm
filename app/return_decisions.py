@@ -10,7 +10,8 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import exists, insert, literal, select, text
 from sqlalchemy.orm import Session
-from .wb_rate_limits import WBQuotaWait, wb_quota_tier
+from .wb_rate_limits import WBQuotaWait
+from . import product_report_access
 
 from .config import Settings
 from .cabinet_write_policy import require_allowed
@@ -100,9 +101,8 @@ def _write_token(db: Session, settings: Settings, account_id: str, principal: Pr
         require_return_write_access(token, paired_supplier_id(db, account_id))
     except TokenIdentityError as exc:
         raise HTTPException(403, "Нужен действующий токен этого кабинета с правом записи в разделе «Возвраты»") from exc
-    if wb_quota_tier(token) not in {"personal", "service"}:
-        raise HTTPException(409, "Отправка решения недоступна. Чтобы проверить заявку и сразу передать решение в WB, "
-                            "нужна подтверждённая повышенная квота запросов для этого кабинета.")
+    if not product_report_access.cached_case_seller(account_id, token, settings, "return"):
+        raise HTTPException(409, product_report_access.case_access_reason(token))
     return token
 
 
@@ -249,6 +249,7 @@ async def apply_decision(db: Session, snapshot: ReturnSnapshot, settings: Settin
     async with client_factory(token, settings.wb_feedbacks_api_base_url, settings.wb_marketplace_api_base_url,
                               settings.wb_returns_api_base_url) as client:
         try:
+            client.verify_case_quota(account_id, settings, "return")
             fresh = await client.get_return_claim(number, is_archive=archived)
         except WBQuotaWait:
             raise

@@ -1,4 +1,4 @@
-"""Local CRM workspaces. Reply drafts stay on this laptop; no endpoint here writes to WB."""
+"""CRM workspaces with local drafts and explicitly confirmed one-shot WB replies."""
 
 from __future__ import annotations
 
@@ -16,7 +16,8 @@ from sqlalchemy import and_, func, or_, select, tuple_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
-from .wb_rate_limits import WBQuotaWait, wb_quota_tier
+from .wb_rate_limits import WBQuotaWait
+from . import product_report_access
 
 from . import STATIC_REVISION, analytics_overview, question_catalog, return_workspace, review_catalog
 from .config import get_settings
@@ -47,7 +48,7 @@ from .models import (
     SellerFeedbackSnapshot,
     SyncState,
 )
-from .question_repository import QuestionSnapshot
+from .question_repository import QuestionSnapshot, merge_question_fields, question_fields
 from .question_answer_evidence import answer_state, answer_state_sql
 from .navigation_counts import saved_chat_counts, saved_read_counts
 from .feedback_paging import paging_progress
@@ -170,9 +171,8 @@ def _reply_access(db: Session, account_id: str, kind: str, request: Request) -> 
         require_feedback_write_access(token, paired_supplier_id(db, account_id))
     except TokenIdentityError as exc:
         raise HTTPException(403, str(exc)) from exc
-    if wb_quota_tier(token) not in {"personal", "service"}:
-        raise HTTPException(409, "Отправка ответа недоступна. Чтобы проверить обращение и сразу отправить ответ в WB, "
-                            "нужна подтверждённая повышенная квота запросов для этого кабинета.")
+    if not product_report_access.cached_case_seller(account_id, token, settings, kind):
+        raise HTTPException(409, product_report_access.case_access_reason(token))
     return token
 
 
@@ -319,6 +319,37 @@ def _store_verified_review_answer(db: Session, account_id: str, source_id: str, 
     row.last_seen_at = row.updated_at = observed_at
 
 
+def _require_unanswered_question(db: Session, account_id: str, source_id: str) -> None:
+    row = db.scalar(select(QuestionSnapshot).where(
+        QuestionSnapshot.account_id == account_id, QuestionSnapshot.question_id == source_id,
+    ).execution_options(populate_existing=True))
+    if row is None:
+        raise HTTPException(404, "Вопрос не найден в выбранном кабинете")
+    state = answer_state(row)
+    if state == "answered" or row.answer_created_at is not None:
+        raise HTTPException(409, "На вопрос уже ответили. Редактирование из CRM выключено")
+    if state != "unanswered":
+        raise HTTPException(409, "Отсутствие ответа на вопрос не подтверждено. Обновите данные WB")
+
+
+def _store_verified_question_answer(db: Session, account_id: str, source_id: str, data: dict,
+                                    observed_at: datetime) -> None:
+    """Keep the receipt and public answer together without replacing product or buyer fields."""
+    db.flush()
+    row = db.scalar(select(QuestionSnapshot).where(
+        QuestionSnapshot.account_id == account_id, QuestionSnapshot.question_id == source_id,
+    ).with_for_update().execution_options(populate_existing=True))
+    if row is None:
+        return
+    seen = row.last_seen_at
+    if seen is not None and (seen if seen.tzinfo else seen.replace(tzinfo=timezone.utc)) > observed_at:
+        return
+    fields = question_fields(data, is_answered=True)
+    if fields:
+        answer = {k: fields[k] for k in ("is_answered", "state", "answer_text", "answer_created_at")}
+        merge_question_fields(row, answer, observed_at, official=True)
+
+
 @router.post("/api/workspace/answers/{kind}/{account_id}/{source_id}")
 async def send_official_reply(kind: Literal["review", "question"], account_id: str, source_id: str,
                               body: SendReplyBody, request: Request, db: DbSession):
@@ -355,16 +386,13 @@ async def send_official_reply(kind: Literal["review", "question"], account_id: s
         if display["answer_state"] == "unknown" and display["previous_seller_answer"]:
             raise HTTPException(409, "Сохранён прежний ответ. Проверьте текущий статус в WB")
     else:
-        snapshot = db.scalar(select(QuestionSnapshot).where(
-            QuestionSnapshot.account_id == account_id, QuestionSnapshot.question_id == source_id,
-        ))
-        if snapshot.is_answered or snapshot.answer_text:
-            raise HTTPException(409, "На вопрос уже ответили; редактирование из CRM выключено")
+        _require_unanswered_question(db, account_id, source_id)
 
     settings = get_settings()
     async with WBCaseClient(token, settings.wb_feedbacks_api_base_url,
                             settings.wb_marketplace_api_base_url) as client:
         try:
+            client.verify_case_quota(account_id, settings, kind)
             before = await (client.get_feedback(source_id) if kind == "review" else client.get_question(source_id))
         except WBQuotaWait:
             raise
@@ -377,12 +405,17 @@ async def send_official_reply(kind: Literal["review", "question"], account_id: s
             raise HTTPException(409, "По данным WB ответ уже существует. Повторная отправка остановлена")
         if kind == "review" and official_answer_observation(data) != "unanswered":
             raise HTTPException(409, "WB не подтвердил отсутствие ответа. Отправка остановлена")
+        if kind == "question" and (data.get("answer") is not None or data.get("isAnswered", False) is not False
+                                   or ("answer" not in data and "isAnswered" not in data)):
+            raise HTTPException(409, "WB не подтвердил отсутствие ответа на вопрос. Отправка остановлена")
 
         db.rollback()
         if db.get_bind().dialect.name == "sqlite":
             db.connection().exec_driver_sql("BEGIN IMMEDIATE")
         if _reply_access(db, account_id, kind, request) != token:
             raise HTTPException(409, "Токен кабинета изменился. Ответ не отправлен")
+        if kind == "question":
+            _require_unanswered_question(db, account_id, source_id)
         audit = ReplyActionLog(account_id=account_id, kind=kind, source_id=source_id, audience=body.audience,
                                actor_user_id=request.state.auth_user.id,
                                text_sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(),
@@ -423,7 +456,8 @@ async def send_official_reply(kind: Literal["review", "question"], account_id: s
                     and str(verified_data.get("id") or "") == source_id
                     and isinstance(answer, dict) and answer.get("text") == text
                     and (official_answer_observation(verified_data) == "answered" if kind == "review"
-                         else verified_data.get("state") == ("wbRu" if body.audience == "public" else "none"))):
+                         else verified_data.get("state") == ("wbRu" if body.audience == "public" else "none")
+                         and verified_data.get("isAnswered", True) is True)):
                 status = "verified"
         except Exception:
             pass  # A successful write can precede moderation/cache visibility; never send it twice.
@@ -432,6 +466,8 @@ async def send_official_reply(kind: Literal["review", "question"], account_id: s
         audit.updated_at = utcnow()
         if kind == "review" and status == "verified":
             _store_verified_review_answer(db, account_id, source_id, verified_data, observed_at)
+        elif kind == "question" and body.audience == "public" and status == "verified":
+            _store_verified_question_answer(db, account_id, source_id, verified_data, observed_at)
         db.commit()
     return {"ok": True, "account_id": account_id, "kind": kind, "source_id": source_id,
             "status": status, "audience": body.audience, "sent_to_wb": True, "verified": status == "verified"}

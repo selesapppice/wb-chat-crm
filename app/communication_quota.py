@@ -9,7 +9,9 @@ from sqlalchemy.orm import Session
 from .wb_rate_limits import wb_http_status
 from .models import CommunicationListSlot, SyncState, utcnow
 from .wb_case_client import basic_wb_token
-from .product_report_access import cached_communication_seller as verified_communication_reads
+from .product_report_access import cached_communication_seller
+
+verified_communication_reads = cached_communication_seller
 
 
 LIST_SOURCES = ("feedbacks", "questions")
