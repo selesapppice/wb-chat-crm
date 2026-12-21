@@ -18,7 +18,7 @@ crm.example.com {
                 header Location /login
             }
             handle_response @crm_signin {
-                header Content-Security-Policy "frame-ancestors https: http:"
+                header Content-Security-Policy "frame-ancestors 'self' https://portal.example.com"
                 header Content-Type "text/html; charset=utf-8"
                 header Cache-Control "no-store"
                 header Referrer-Policy no-referrer
@@ -44,7 +44,7 @@ h1 { margin-top: 0 }
             @ok status 200
             handle_response @ok {
                 header -X-Frame-Options
-                header Content-Security-Policy "frame-ancestors https: http:"
+                header Content-Security-Policy "frame-ancestors 'self' https://portal.example.com"
                 copy_response
             }
         }
@@ -52,7 +52,7 @@ h1 { margin-top: 0 }
             @doc status 200
             handle_response @doc {
                 header -X-Frame-Options
-                header Content-Security-Policy "frame-ancestors https: http:"
+                header Content-Security-Policy "frame-ancestors 'self' https://portal.example.com"
                 copy_response
             }
         }

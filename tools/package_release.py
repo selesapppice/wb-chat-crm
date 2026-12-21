@@ -1,117 +1,158 @@
-"""Build a unique source ZIP without local data or credentials."""
+"""Build a source ZIP from explicitly allowed paths in the Git index."""
 
 from __future__ import annotations
 
 import hashlib
+import io
 import os
+import re
+import subprocess
 from datetime import datetime
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
+
 from dotenv import dotenv_values
 
 
 ROOT = Path(__file__).resolve().parent.parent
 DESTINATION = ROOT.parent
-ROOT_FILES = {
-    ".env.example", ".gitignore", "README.md", "requirements.txt", "requirements-dev.txt",
-    "pyproject.toml", "AUDIT_NOTES.md", "run_windows.bat",
-    "VERSION.txt", "ADSPOWER_BRIDGE_SETUP.md", "API_ANALYTICS_AUDIT.md",
-    "FIRST_TEST_CHECKLIST.md", "IMPLEMENTATION_PLAN.md", "adspower_bridge.py",
-    "wb_crm_internal_capture.user.js", "LIVE_F12_STATUS_20261204.md",
-    "RELEASE_STATUS_20261204.md", "RELEASE_STATUS_20261209.md",
-    "LOCAL_PROTOTYPE_20261205.md",
-    "F12_FIELD_MATRIX_20261205.md", "ORDER_SOURCES.md",
+DEPLOY_FILES = {
+    "deploy/Caddyfile", "deploy/Caddyfile.iframe.example", "deploy/initialize_test.py",
+    "deploy/test.env.example", "deploy/verify_recovery.py", "deploy/wb-crm-test.service",
+    "deploy/wb-crm-test.service.d/10-wb-api.conf.example",
 }
-FORBIDDEN_SUFFIXES = {".db", ".db-wal", ".db-shm", ".pyc", ".log", ".zip"}
+FIXTURES = {
+    "tests/conftest.py", "tests/read_cabinet_fixture.py",
+    "tests/workspace_browser_fixture.py", "tests/workspace_layout_fixture.py",
+}
+FILES = DEPLOY_FILES | FIXTURES | {
+    ".env.example", ".gitattributes", ".gitignore", "README.md", "requirements.txt",
+    "requirements-dev.txt", "pyproject.toml", "run_windows.bat", "VERSION.txt",
+    "adspower_bridge.py", "wb_crm_internal_capture.user.js",
+    "app/public_product_sources.json", "app/static/dota-emotes.png", "app/static/elden-ring-bg.png",
+    "app/backup_critical.py", "app/local_backup.py", "app/local_sleep.py",
+    "tools/README.md", "tools/package_release.py", "tools/probe_seller_order_position.py",
+    "tools/sync_seller_feedback_fg.py", "tools/sync_order_sales.py", "tools/reconcile_sales_report.py",
+    "tools/reconcile_saved_reports.py", "tools/sync_public_product.py", "tools/watch_seller_feedback_fg.py",
+    "tools/run_local_crm.py", "tools/import_review_ai_suggestion.py",
+}
+SOURCE = re.compile(
+    r"app/[a-z_][a-z0-9_]*\.py|app/static/[a-z0-9_-]+\.(?:js|css)|app/templates/[a-z0-9_]+\.html"
+    r"|tests/(?:test_[a-z0-9_]+\.(?:py|cjs)|(?:audit|visual_smoke)_[a-z0-9_]+\.py)"
+)
+PRIVATE = re.compile(
+    r"[/_-](?:private|secrets|credentials|bak|dump|copy)[_.-]"
+    r"|^app/(?:[^/]+/)?(?:.*[_-])?(?:local|backup)[_.-]"
+)
+SENSITIVE_KEY = re.compile(
+    r"(?:^|_)(?:TOKEN|SECRET|PASSWORD|API_KEY|PRIVATE_KEY|PROFILE|PULT_ANALYTICS_KEY"
+    r"|CABINET_CATALOG|CABINET_DIRECTORY|CABINET_ROSTER)(?:_|$)"
+)
+GIT_REQUIRED = "Соберите ZIP из корня репозитория CRM с установленным Git. Сборка из распакованной копии отключена."
+
+
+def _git(*args: str, data: bytes = b"") -> bytes:
+    try:
+        return subprocess.run(
+            ["git", "-C", str(ROOT), *args], input=data, capture_output=True, check=True,
+            env={**os.environ, "GIT_NO_LAZY_FETCH": "1"},
+        ).stdout
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise RuntimeError(GIT_REQUIRED) from exc
+
+
+def _release_index() -> dict[str, bytes]:
+    if not (ROOT / ".git").exists():
+        raise RuntimeError(GIT_REQUIRED)
+    ignored = set(_git("ls-files", "-z", "--cached", "--ignored", "--exclude-standard").split(b"\0"))
+    entries = {}
+    for entry in _git("ls-files", "-z", "--stage").split(b"\0"):
+        if not entry:
+            continue
+        meta, name = entry.split(b"\t", 1)
+        mode, oid, stage = meta.split()
+        if stage != b"0":
+            raise RuntimeError("Устраните конфликты Git перед сборкой ZIP.")
+        if mode not in (b"100644", b"100755") or name in ignored or not name.isascii():
+            continue  # Exclude symbolic links, submodules and ignored files, even if force-added.
+        path = name.decode("ascii")
+        if path in FILES or (SOURCE.fullmatch(path) and not PRIVATE.search(path)):
+            entries[path] = oid
+    return entries
 
 
 def included_files() -> list[Path]:
-    files = [ROOT / name for name in ROOT_FILES]
-    files.extend((ROOT / "app").rglob("*.py"))
-    files.extend((ROOT / "app" / "static").glob("*"))
-    files.extend((ROOT / "app" / "templates").glob("*.html"))
-    files.extend((ROOT / "deploy").glob("*"))
-    files.extend((ROOT / "tests").glob("test_*.py"))
-    files.extend((ROOT / "tests").glob("audit_*.py"))
-    files.extend((ROOT / "tests").glob("test_*.cjs"))
-    files.append(ROOT / "tests" / "conftest.py")
-    files.append(ROOT / "tests" / "workspace_browser_fixture.py")
-    files.extend((ROOT / "tests").glob("visual_smoke_*.py"))
-    files.append(ROOT / "tools" / "package_release.py")
-    files.append(ROOT / "tools" / "probe_seller_order_position.py")
-    files.append(ROOT / "tools" / "sync_seller_feedback_fg.py")
-    files.append(ROOT / "tools" / "sync_order_sales.py")
-    files.append(ROOT / "tools" / "reconcile_sales_report.py")
-    files.append(ROOT / "tools" / "reconcile_saved_reports.py")
-    files.append(ROOT / "tools" / "sync_public_product.py")
-    files.append(ROOT / "app" / "public_product_sources.json")
-    files.append(ROOT / "tools" / "watch_seller_feedback_fg.py")
-    files.append(ROOT / "tools" / "run_local_crm.py")
-    files.append(ROOT / "tools" / "import_review_ai_suggestion.py")
-    result = []
-    for path in sorted(set(files)):
-        if not path.is_file() or "__pycache__" in path.parts or path.suffix in FORBIDDEN_SUFFIXES:
-            continue
-        relative = path.relative_to(ROOT)
-        if any(part.startswith(".local_secrets") for part in relative.parts):
-            continue
-        result.append(path)
-    return result
+    return [ROOT / path for path in _release_index()]
 
 
-def local_secrets() -> list[bytes]:
-    env_file = ROOT / ".env"
-    if not env_file.exists():
-        return []
-    values = []
-    for line in env_file.read_text(encoding="utf-8-sig").splitlines():
-        if "=" not in line or line.lstrip().startswith("#"):
-            continue
-        key, value = line.split("=", 1)
-        if any(word in key.upper() for word in ("TOKEN", "SECRET", "PASSWORD", "API_KEY", "PROFILE")):
-            value = value.strip().strip('"\'')
-            if len(value) >= 8:
-                values.append(value.encode("utf-8"))
-    return values
+def _sources(entries: dict[str, bytes]):
+    # Scan and archive the same indexed bytes. Worktree changes cannot slip in between.
+    batch = _git("cat-file", "--batch", data=b"".join(oid + b"\n" for oid in entries.values()))
+    stream = io.BytesIO(batch)
+    for name, oid in entries.items():
+        header = stream.readline().split()
+        if len(header) != 3 or header[:2] != [oid, b"blob"]:
+            raise RuntimeError(f"Git не вернул исходник {name}.")
+        data = stream.read(int(header[2]))
+        if stream.read(1) != b"\n":
+            raise RuntimeError(f"Не удалось прочитать исходник {name}.")
+        yield name, data
+
+
+def _sensitive(key: str) -> bool:
+    key = key.upper()
+    return bool(SENSITIVE_KEY.search(key)) and key not in {"SERVER_SECRET_KEY_FILE", "LOCAL_SECRET_DIRECTORY"}
+
+
+def _check(name: str, data: bytes, secrets: set[bytes]) -> None:
+    if b"45.152." + b"220.83" in data or b"PRIVATE " + b"KEY-----" in data:
+        raise RuntimeError(f"Недопустимый адрес или закрытый ключ в файле {name}.")
+    if any(secret in data for secret in secrets):
+        raise RuntimeError(f"Обнаружен локальный секрет в файле {name}.")
+    if name == "app/cabinet_catalog.py" and re.search(rb"(?m)^DIRECTORY\s*=\s*[\[(]\s*[\[(]", data):
+        raise RuntimeError("Перед сборкой вынесите приватный справочник из исходников.")
+    # Python expressions (e.g. password = secrets.token_urlsafe(...)) are not env entries.
+    if name == ".env.example" or (name in DEPLOY_FILES and not name.endswith(".py")):
+        for line in data.decode("utf-8-sig").splitlines():
+            setting = line.strip().removeprefix("Environment=").strip("\"'").removeprefix("export ")
+            key, _, value = setting.partition("=")
+            key, value = key.strip().upper(), value.strip().strip("\"'")
+            if key == "CABINET_DIRECTORY" and value == "{}":
+                continue
+            if _sensitive(key) and value:
+                raise RuntimeError(f"Заполнено секретное поле в файле {name}.")
 
 
 def main() -> None:
-    files = included_files()
-    if not files:
-        raise RuntimeError("No source files to package")
-    secrets = local_secrets()
-    old_server = b"45.152." + b"220.83"
-    private_key = b"PRIVATE " + b"KEY-----"
-    for path in files:
-        data = path.read_bytes()
-        if old_server in data:
-            raise RuntimeError(f"Old server address in release: {path.name}")
-        if private_key in data:
-            raise RuntimeError(f"Private key in release: {path.name}")
-        if any(secret in data for secret in secrets):
-            raise RuntimeError(f"Local secret detected in release: {path.name}")
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    files = _release_index()
+    required = FIXTURES | {"README.md", "app/main.py", "deploy/wb-crm-test.service.d/10-wb-api.conf.example"}
+    missing = required - files.keys()
+    if missing:
+        raise RuntimeError("В индексе Git отсутствуют файлы релиза: " + ", ".join(sorted(missing)))
     local = dotenv_values(ROOT / ".env", interpolate=False, encoding="utf-8-sig")
+    secrets = {value.encode("utf-8") for key, value in local.items() if _sensitive(key) and value and len(value) >= 8}
     target = Path(os.environ.get("WBCRM_RELEASE_DIRECTORY") or local.get("WBCRM_RELEASE_DIRECTORY") or DESTINATION)
     if not target.is_dir():
         raise FileNotFoundError("Папка для сборок CRM недоступна")
+    buffer = io.BytesIO()
+    with ZipFile(buffer, "w", ZIP_DEFLATED) as archive:
+        for name, data in _sources(files):
+            _check(name, data, secrets)
+            archive.writestr(name, data)
+    with ZipFile(buffer) as archive:
+        if archive.namelist() != list(files) or archive.testzip():
+            raise RuntimeError("Проверка содержимого ZIP не пройдена.")
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     destination = target / f"WB_Chat_CRM_v0.5.0_local_{timestamp}.zip"
-    if destination.exists():
-        raise FileExistsError(destination)
-    with ZipFile(destination, "x", ZIP_DEFLATED) as archive:
-        for path in files:
-            archive.write(path, path.relative_to(ROOT).as_posix())
-    with ZipFile(destination) as archive:
-        bad = archive.testzip()
-        if bad:
-            raise RuntimeError(f"Archive verification failed: {bad}")
-        names = archive.namelist()
-        if len(names) != len(files) or any(name == ".env" or name.startswith(".local_secrets/") or name.endswith((".db", ".db-wal", ".db-shm")) for name in names):
-            raise RuntimeError("Archive contains forbidden local data")
+    with destination.open("xb") as output:
+        output.write(buffer.getbuffer())
     digest = hashlib.sha256(destination.read_bytes()).hexdigest()
     print(f"archive={destination}")
     print(f"files={len(files)} bytes={destination.stat().st_size} sha256={digest}")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (RuntimeError, OSError) as exc:
+        raise SystemExit(str(exc)) from exc

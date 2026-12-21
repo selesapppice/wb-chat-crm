@@ -1,0 +1,6 @@
+# Optional configuration for a host that needs outbound access to WB.
+# Copy without the .example suffix only on the API-enabled instance.
+# The isolated unit otherwise accepts traffic on loopback only.
+[Service]
+IPAddressAllow=
+IPAddressDeny=

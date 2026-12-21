@@ -3,11 +3,16 @@ from app.public_product import project_public_card,validate_url
 
 def test_observed_manifest_and_refresh_tool_are_in_release():
     import json
-    from pathlib import Path
     from tools.package_release import included_files, ROOT
     manifest=ROOT/"app"/"public_product_sources.json"
-    assert manifest in included_files()
-    assert ROOT/"tools"/"sync_public_product.py" in included_files()
+    refresh = ROOT/"tools"/"sync_public_product.py"
+    assert manifest.is_file() and refresh.is_file()
+    if (ROOT / ".git").exists():
+        files = included_files()
+        assert manifest in files and refresh in files
+    else:
+        with pytest.raises(RuntimeError, match="Git"):
+            included_files()
     sources=json.loads(manifest.read_text(encoding="utf-8"))
     assert sources
     for nm,url in sources.items():assert validate_url(url,nm)==url
@@ -19,7 +24,7 @@ def test_fetch_rejects_errors_redirects_oversize_and_wrong_product():
     cases=[(200,{"nm_id":784149102,"imt_name":"Камера"}),(200,{"nm_id":1,"imt_name":"Другой"}),
            (403,{}),(302,{})]
     for status,body in cases:
-        def handler(request):
+        def handler(request, status=status, body=body):
             assert not request.headers.get("authorization") and not request.headers.get("cookie")
             return httpx.Response(status,json=body)
         with httpx.Client(transport=httpx.MockTransport(handler)) as client:
