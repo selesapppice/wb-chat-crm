@@ -21,6 +21,13 @@ window.WbAnalyticsOverview = (() => {
   };
   const percent = new Set(["answer_pct","unanswered_pct","question_pct","approval_pct","orders_claim_pct","returned_orders_pct","return_rate_pct"]);
   const orderMetrics = new Set(["orders","orders_with_claim","orders_claim_pct","orders_returned","returned_orders_pct"]);
+  const buyoutMetrics = new Set(["buyouts", "buyouts_returned", "return_rate_pct"]);
+  function undatedSource(metric, section) {
+    if (buyoutMetrics.has(metric)) return "buyouts";
+    if (orderMetrics.has(metric)) return "orders";
+    if (metric === "history_returns" || metric === "review_supplements") return metric;
+    return section === "complaints" ? "reviews" : section;
+  }
   const returnCharts = [
     ["return_rate_pct", "buyouts_returned", "buyouts"],
     ["claims"],
@@ -129,7 +136,7 @@ window.WbAnalyticsOverview = (() => {
         const controls = node("div", "ov-controls");
         const records = recordControls(key, controls);
         card.append(chart(payload, key, title, stats), controls, records);
-        appendUndated(card, denominator || key);
+        appendUndated(card, undatedSource(key, sectionKey));
         area.append(card);
       }
       return;
@@ -167,8 +174,7 @@ window.WbAnalyticsOverview = (() => {
       controls.append(picker, val);
       const records = recordControls(metric, controls);
       area.replaceChildren(controls, records, chart(payload, metric, section.metrics[metric]));
-      const undatedKey = metric === "review_supplements" ? metric : orderMetrics.has(metric) ? "orders" : metric === "history_returns" ? metric : active === "complaints" ? "reviews" : active;
-      appendUndated(area, undatedKey);
+      appendUndated(area, undatedSource(metric, active));
     }
     function appendUndated(parent, key) {
       if (ctx.period !== "all" && payload.undated[key]) {

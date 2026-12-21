@@ -1,4 +1,4 @@
-﻿"""Standalone CRM for WB customer chats."""
+"""Standalone CRM for WB customer chats."""
 
-STATIC_REVISION = "20261216-headings-05"
+STATIC_REVISION = "20261221-crm-01"
 

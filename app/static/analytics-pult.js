@@ -317,7 +317,18 @@ window.WbPultAnalytics = (() => {
       const list = node("dl");
       for (const [source, key, label] of items) {
         const row = node("div");
-        row.append(node("dt", "", label), node("dd", "", format(key, value(payload, source, key))));
+        const amount = value(payload, source, key);
+        const result = node("dd", "", format(key, amount));
+        if (source === "unique" && Number.isFinite(amount) && payload.unique_dialogs?.exact_for_selected === false) {
+          const from = dateLabel(payload.unique_dialogs.available_from);
+          const to = dateLabel(payload.unique_dialogs.available_to);
+          const range = from && to ? (from === to ? from : from + " – " + to)
+            : from ? "с " + from : to ? "по " + to : "За часть периода";
+          const note = node("small", "pult-dialog-range", range);
+          if (from && to) note.title = "Точный период для уникальных диалогов: " + range;
+          result.append(node("br"), note);
+        }
+        row.append(node("dt", "", label), result);
         list.append(row);
       }
       section.append(node("h2", "", title), list);
