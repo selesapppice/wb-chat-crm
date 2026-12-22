@@ -1,13 +1,6 @@
 "use strict";
-// Shares the user namespace with chats, while keeping each user's drafts separate.
-const localStorage = (() => {
-  const scope = document.documentElement.dataset.crmUserScope;
-  if (!/^user-\d+$/.test(scope) && scope !== "pre-setup") {
-    throw new Error("Не удалось определить учётную запись CRM для черновиков");
-  }
-  const prefix = `wbcrm.scope.${scope}.`;
-  return WbCabinetPicker.storage(prefix);
-})();
+
+const localStorage = WbCabinetPicker.storage();
 
 const $ = (selector) => document.querySelector(selector);
 const params = new URLSearchParams(location.search);
@@ -1108,7 +1101,7 @@ async function start() {
             || window.WbAnalyticsWorkspace?.protectInteraction()) return;
         await render(null, true);
       } catch (_) {
-        // Последние сохранённые данные остаются на экране при временной ошибке.
+        // Keep the last successful snapshot during a transient refresh failure.
       }
     }, 30000);
   } catch (error) {

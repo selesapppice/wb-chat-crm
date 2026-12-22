@@ -2,7 +2,16 @@
 
 window.WbCabinetPicker = {
   windowIcon: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><g stroke-width="1.6"><path d="M7.25 3.75h-2.5a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h7.5a2 2 0 0 0 2-2v-2.5"/><path d="M10.75 2.75h4.5v4.5M15 3 8.5 9.5"/></g></svg>',
-  storage(prefix) {
+  storagePrefix() {
+    // Unscoped drafts from older installs must never be shown to a different user.
+    const scope = document.documentElement.dataset.crmUserScope;
+    if (!/^user-\d+$/.test(scope) && scope !== "pre-setup") {
+      throw new Error("Не удалось определить учётную запись CRM для черновиков");
+    }
+    return `wbcrm.scope.${scope}.`;
+  },
+  storage() {
+    const prefix = this.storagePrefix();
     const shared = window.localStorage, tab = window.sessionStorage;
     const flag = prefix + "dedicated";
     if (new URLSearchParams(location.search).get("crm_window") === "1") tab.setItem(flag, "1");
@@ -174,7 +183,6 @@ window.WbCabinetPicker = {
       revealActiveTab();
     })).observe(tabs);
     const normalize = value => String(value).toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
-    // Открытый кабинет синхронизируется каждые ~20 с; пять минут тишины — повод предупредить сотрудника.
     const staleMinutes = account => {
       const age = Number(account.sync_age_seconds);
       return account.configured !== false && Number.isFinite(age) && age > 300 ? Math.floor(age / 60) : 0;
@@ -347,8 +355,7 @@ window.WbCabinetPicker = {
     root.addEventListener("focusout", event => {
       if (event.relatedTarget && !root.contains(event.relatedTarget)) dismiss(false);
     });
-    // Both app shells use the same user-scoped keys. Never apply another user's preference.
-    const prefix = "wbcrm.scope." + document.documentElement.dataset.crmUserScope + ".";
+    const prefix = this.storagePrefix();
     window.addEventListener("storage", event => {
       if (this.separate || event.key !== prefix + "wbcrm.visibleAccounts" || !event.newValue) return;
       try {

@@ -5,16 +5,16 @@
   {% if request.state.auth_user %}<script src="/static/account-session.js?v={{ static_revision }}" data-uid="{{ request.state.auth_user.id }}"></script>{% endif %}
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>{% if is_owner %}Сотрудники{% else %}Назначение владельца{% endif %} · CRM поддержки</title>
-  <link rel="stylesheet" href="/static/team-admin.css?v={{ static_revision }}-tabs-1216-2">
+  <link rel="stylesheet" href="/static/team-admin.css?v={{ static_revision }}">
   <script defer src="/static/team-admin.js?v={{ static_revision }}"></script>
   {% if is_owner %}
     <script defer src="/static/pult-permissions.js?v={{ static_revision }}"></script>
   {% endif %}
   <link rel="stylesheet" href="/static/admin-spacing.css?v={{ static_revision }}">
   <link rel="stylesheet" href="/static/admin-titles.css?v={{ static_revision }}">
-  <link rel="stylesheet" href="/static/action-states.css?v={{ static_revision }}-r1216-22">
-  <link rel="stylesheet" href="/static/select-arrows.css?v={{ static_revision }}-r1216-17">
-  <script defer src="/static/select-menu.js?v={{ static_revision }}-r1216-17"></script>
+  <link rel="stylesheet" href="/static/action-states.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/select-arrows.css?v={{ static_revision }}">
+  <script defer src="/static/select-menu.js?v={{ static_revision }}"></script>
 </head>
 <body data-manager-id="{{ manager_id }}" data-owner="{{ 'yes' if is_owner else 'no' }}" data-owner-factor="{{ 'yes' if owner_factor else 'no' }}">
   <header>

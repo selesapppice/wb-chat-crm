@@ -1,13 +1,4 @@
-// Every browser preference and draft belongs to the CRM user who opened this page.
-// Legacy unscoped keys and pre-setup drafts are deliberately not imported.
-const localStorage = (() => {
-  const scope = document.documentElement.dataset.crmUserScope;
-  if (!/^user-\d+$/.test(scope) && scope !== "pre-setup") {
-    throw new Error("Не удалось определить учётную запись CRM для черновиков");
-  }
-  const prefix = `wbcrm.scope.${scope}.`;
-  return WbCabinetPicker.storage(prefix);
-})();
+const localStorage = WbCabinetPicker.storage();
 
 const settingsView = document.documentElement.dataset.workspaceSettings === "yes";
 function notifyWorkspace(type) {

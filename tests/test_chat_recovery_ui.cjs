@@ -44,6 +44,31 @@ context.location = context.window.location = {search: ""};
 const assets = path.join(__dirname, "..", "app", "static");
 vm.runInContext(fs.readFileSync(path.join(assets, "cabinet-picker.js"), "utf8"), context);
 context.WbCabinetPicker = context.window.WbCabinetPicker;
+
+function checkUserStorage() {
+  const {dataset} = context.document.documentElement;
+  const picker = context.WbCabinetPicker;
+  const previous = dataset.crmUserScope;
+  try {
+    const key = "wbcrm.draft.example.1";
+    const original = picker.storage();
+    original.setItem(key, "private draft");
+    for (const scope of ["pre-setup", "user-2"]) {
+      dataset.crmUserScope = scope;
+      assert.equal(picker.storage().getItem(key), null);
+    }
+    for (const scope of ["", "guest", "user-1.other"]) {
+      dataset.crmUserScope = scope;
+      assert.throws(() => picker.storage(), /учётную запись CRM/);
+    }
+    assert.equal(original.getItem(key), "private draft");
+    original.removeItem(key);
+  } finally {
+    dataset.crmUserScope = previous;
+  }
+}
+checkUserStorage();
+
 const script = fs.readFileSync(path.join(assets, "app.js"), "utf8")
   .replace(/\nstart\(\);\s*$/, "\n");
 vm.runInContext(script, context);

@@ -188,7 +188,7 @@ def test_open_other_cabinet_in_independent_window_and_reload(employees):
                 const prefix = 'wbcrm.scope.' + document.documentElement.dataset.crmUserScope + '.';
                 const key = prefix + 'wbcrm.account';
                 const before = window.localStorage.getItem(key);
-                const store = WbCabinetPicker.storage(prefix);
+                const store = WbCabinetPicker.storage();
                 store.removeItem('wbcrm.account');
                 if (window.localStorage.getItem(key) !== before) throw new Error('Other window preference erased');
                 store.setItem('wbcrm.account', new URLSearchParams(location.search).get('account_id'));

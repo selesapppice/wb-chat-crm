@@ -18,36 +18,36 @@
       document.documentElement.dataset.theme = theme;
     })();
   </script>
-  <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}?v={{ static_revision }}-chatphoto2">
-  <link rel="stylesheet" href="{{ url_for('static', path='chat-filters.css') }}?v={{ static_revision }}-filters-1216-1">
-  <script defer src="/static/range-picker.js?v={{ static_revision }}-r1216-15"></script>
+  <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}?v={{ static_revision }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='chat-filters.css') }}?v={{ static_revision }}">
+  <script defer src="/static/range-picker.js?v={{ static_revision }}"></script>
   <link rel="stylesheet" href="/static/navigation-counts.css?v={{ static_revision }}">
-  <link rel="stylesheet" href="/static/cabinet-preferences.css?v={{ static_revision }}-r1216-13">
+  <link rel="stylesheet" href="/static/cabinet-preferences.css?v={{ static_revision }}">
   {% if request.state.auth_user %}{% include "security_assets.html" %}{% endif %}
-  <link rel="stylesheet" href="/static/cabinet-picker.css?v={{ static_revision }}-r1216-28">
+  <link rel="stylesheet" href="/static/cabinet-picker.css?v={{ static_revision }}">
   <link rel="stylesheet" href="/static/cabinet-tab-alignment.css?v={{ static_revision }}">
-  <link rel="stylesheet" href="/static/question-replies.css?v={{ static_revision }}-manual-1216-2">
+  <link rel="stylesheet" href="/static/question-replies.css?v={{ static_revision }}">
   <link rel="stylesheet" href="/static/return-decision.css?v={{ static_revision }}">
-  <link rel="stylesheet" href="/static/return-deadlines.css?v={{ static_revision }}-r1216-22">
-  <link rel="stylesheet" href="/static/ai-controls.css?v={{ static_revision }}-draft-reference-31">
+  <link rel="stylesheet" href="/static/return-deadlines.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/ai-controls.css?v={{ static_revision }}">
   <link rel="stylesheet" href="{{ url_for('static', path='sync_sources.css') }}?v={{ static_revision }}">
-  <link rel="stylesheet" href="/static/chat-detail-layout.css?v={{ static_revision }}-chat-read-1217-1">
-  <link rel="stylesheet" href="/static/chat-workspace-layout.css?v={{ static_revision }}-gallery-1218-1">
-  <link rel="stylesheet" href="/static/settings-nav-layout.css?v={{ static_revision }}-settings2-20261215">
-  <link rel="stylesheet" href="/static/global-header-alignment.css?v={{ static_revision }}-head2-20261215">
+  <link rel="stylesheet" href="/static/chat-detail-layout.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/chat-workspace-layout.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/settings-nav-layout.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/global-header-alignment.css?v={{ static_revision }}">
   <link rel="stylesheet" href="/static/site-alignment.css?v={{ static_revision }}">
   <link rel="stylesheet" href="/static/support-themes.css?v={{ static_revision }}">
   <link rel="stylesheet" href="/static/chat-titles.css?v={{ static_revision }}">
-  <link rel="stylesheet" href="/static/section-header.css?v={{ static_revision }}-r1216-22">
-  <link rel="stylesheet" href="/static/action-states.css?v={{ static_revision }}-r1216-22">
-  <script defer src="/static/rating-marks.js?v={{ static_revision }}-r1216-21"></script>
-  <link rel="stylesheet" href="/static/navigation-motion.css?v={{ static_revision }}-r1216-22">
-  <link rel="stylesheet" href="/static/customer-photo-viewer.css?v={{ static_revision }}-manual-1216-2">
+  <link rel="stylesheet" href="/static/section-header.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/action-states.css?v={{ static_revision }}">
+  <script defer src="/static/rating-marks.js?v={{ static_revision }}"></script>
+  <link rel="stylesheet" href="/static/navigation-motion.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/customer-photo-viewer.css?v={{ static_revision }}">
   {% if local_integrations %}<link rel="stylesheet" href="/static/integration-fields.css?v=1">{% endif %}
-  <link rel="stylesheet" href="/static/rail15.css?v={{ static_revision }}-r1216-16">
-  <link rel="stylesheet" href="/static/range-picker.css?v={{ static_revision }}-r1216-22">
-  <link rel="stylesheet" href="/static/select-arrows.css?v={{ static_revision }}-r1216-17">
-  <script defer src="/static/select-menu.js?v={{ static_revision }}-r1216-17"></script>
+  <link rel="stylesheet" href="/static/rail15.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/range-picker.css?v={{ static_revision }}">
+  <link rel="stylesheet" href="/static/select-arrows.css?v={{ static_revision }}">
+  <script defer src="/static/select-menu.js?v={{ static_revision }}"></script>
 <link rel="stylesheet" href="/static/chat-personal.css?v=1217-1">
 </head>
 <body>
@@ -678,24 +678,24 @@
   {% include "cabinet_templates.html" %}
   <script src="/static/question-templates.js?v={{ static_revision }}" defer></script>
   <script src="/static/return-decision.js?v={{ static_revision }}" defer></script>
-  <script src="/static/return-deadlines.js?v={{ static_revision }}-manual-1216-2" defer></script>
-  <script src="/static/navigation-counts.js?v={{ static_revision }}-r1216-15" defer></script>
+  <script src="/static/return-deadlines.js?v={{ static_revision }}" defer></script>
+  <script src="/static/navigation-counts.js?v={{ static_revision }}" defer></script>
   {% if owner %}
   <script src="/static/cabinet-readiness.js?v={{ static_revision }}" defer></script>
   {% if show_roster and local_integrations %}<script src="/static/owner-token-jump.js?v=2" defer></script>{% endif %}
   <script src="/static/cabinet-preparation.js?v={{ static_revision }}" defer></script>
   {% endif %}
-  <script src="/static/cabinet-preferences.js?v={{ static_revision }}-r1216-13" defer></script>
-  <script src="/static/cabinet-picker.js?v={{ static_revision }}-r1216-28" defer></script>
-  <script src="{{ url_for('static', path='ai-controls.js') }}?v={{ static_revision }}-sol-v2-1" defer></script>
-  <script src="{{ url_for('static', path='ai-settings-panel.js') }}?v={{ static_revision }}-r1216-18" defer></script>
-  <script defer src="/static/customer-media.js?v={{ static_revision }}-gallery-1218-1"></script>
+  <script src="/static/cabinet-preferences.js?v={{ static_revision }}" defer></script>
+  <script src="/static/cabinet-picker.js?v={{ static_revision }}" defer></script>
+  <script src="{{ url_for('static', path='ai-controls.js') }}?v={{ static_revision }}" defer></script>
+  <script src="{{ url_for('static', path='ai-settings-panel.js') }}?v={{ static_revision }}" defer></script>
+  <script defer src="/static/customer-media.js?v={{ static_revision }}"></script>
   <script defer src="/static/support-themes.js?v={{ static_revision }}"></script>
   <script defer src="/static/order-drawer-focus.js?v={{ static_revision }}"></script>
   <script src="{{ url_for('static', path='chat-timing.js') }}?v={{ static_revision }}" defer></script>
-  <script src="{{ url_for('static', path='app.js') }}?v={{ static_revision }}-chat-gallery-1218-1" defer></script>
-  <script src="{{ url_for('static', path='sync_sources.js') }}?v={{ static_revision }}-sourcepartial1" defer></script>
+  <script src="{{ url_for('static', path='app.js') }}?v={{ static_revision }}" defer></script>
+  <script src="{{ url_for('static', path='sync_sources.js') }}?v={{ static_revision }}" defer></script>
   <script defer src="/static/chat-panel-size.js?v={{ static_revision }}"></script>
-  <script defer src="/static/pult-drafts.js?v={{ static_revision }}-review-progress-30"></script>
+  <script defer src="/static/pult-drafts.js?v={{ static_revision }}"></script>
 </body>
 </html>

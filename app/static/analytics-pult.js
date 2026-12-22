@@ -1,7 +1,5 @@
 "use strict";
 
-// «Общий пульт»: готовая аналитика CRM-пульта коллеги (все его кабинеты).
-// Данные приходят с /api/analytics/pult; CRM ходит на сервер пульта по ключу только для чтения.
 window.WbPultAnalytics = (() => {
   const groups = [
     ["Отзывы и вопросы", [["metrics","reviews","Отзывы"],["metrics","additions","Дополнения"],["metrics","questions","Вопросы"],["metrics","answered_reviews","Ответы на отзывы"],
