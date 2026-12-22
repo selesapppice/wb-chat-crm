@@ -427,7 +427,7 @@ async def sync_product_cache(
         )
     ][:max(1, settings.case_sync_batch_size)]
     candidates = [{"nm_id": str(chat.article)} for chat in candidate_chats]
-    session.rollback()  # не держим read-транзакцию SQLite во время сетевых ожиданий
+    session.rollback()  # Release the SQLite read transaction before network I/O.
     if not candidates:
         return {"products": 0, "changed": False}
 
@@ -695,14 +695,12 @@ async def sync_return_cache(
 
 
 def _historical_return_fields(raw: dict[str, Any]) -> dict[str, Any] | None:
-    """Выделяет только фактический возврат, не принимая продажу за заявку."""
     sale_id = _pick(raw, "saleID", "saleId", "sale_id")
     rid = _pick(raw, "srid", "rid", "rId")
     if sale_id in (None, "") or not isinstance(rid, str) or not rid or rid.strip() != rid:
         return None
     sale_id = str(sale_id).strip()
-    # В официальном отчёте S — продажа, R — возврат. Другие операции не
-    # подмешиваем, поскольку связь используется в карточке обращения.
+    # WB prefixes sale IDs with S for sales and R for returns. Only returns belong on the case card.
     if not sale_id.upper().startswith("R"):
         return None
     amount, currency = _history_price(raw)
@@ -741,7 +739,7 @@ async def sync_return_history_cache(
     account_id: str,
     token: str,
 ) -> dict[str, Any]:
-    """Архивирует старые факты возврата из отчёта без блокировки интерфейса."""
+    """Archive one page of WB returns from the sales report."""
     sync_state = _state(session, account_id, "return_history")
     continuing = bool((sync_state.cursor or "").startswith("next:"))
     if wb_http_status(sync_state.last_error) in (429, 401, 403) and not _source_is_stale(sync_state, 1):
@@ -850,8 +848,7 @@ async def sync_return_history_cache(
     sync_state.last_result_count = len(parsed)
     sync_state.last_changed = changed
     sync_state.last_error = None
-    # WB ограничивает крупный ответ примерно 80 000 строками. Продолжаем с
-    # lastChangeDate следующей фоновой итерацией, не заставляя сотрудника ждать.
+    # WB caps responses at about 80,000 rows. Resume from lastChangeDate on the next pass.
     boundary = (max_change or request_started).isoformat(timespec="microseconds")
     history_days = _history_days(settings)
     sync_state.cursor = (

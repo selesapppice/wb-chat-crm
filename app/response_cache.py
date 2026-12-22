@@ -1,4 +1,4 @@
-"""Кэш тяжёлых расчётов: пересчёт только если изменились данные кабинета (или истёк TTL)."""
+"""Cache per-cabinet calculations by data revision and TTL."""
 import contextvars
 import logging
 import threading
@@ -15,8 +15,7 @@ from .case_services import account_data_revision
 manual_report = contextvars.ContextVar("manual_report", default=False)
 TTL_SECONDS = 120
 MAX_ENTRIES = 256
-# Heavy analytics: show the previous result at once and recompute in the
-# background, if it is not older than this. 0 disables (tests use 0).
+# Maximum age of a result served during background refresh. Zero disables stale reads.
 STALE_SECONDS = 600
 
 logger = logging.getLogger(__name__)
@@ -51,7 +50,7 @@ def clear_ttl() -> None:
 
 
 def ttl_cached(db, key, ttl: float, compute):
-    """Короткий кэш без проверки ревизии — для частых опросов. Любая запись (не GET) его сбрасывает."""
+    """Cache frequent polls until expiry or explicit invalidation, without checking revisions."""
     full_key = (str(db.get_bind().url), key)
     now = time.monotonic()
     with _lock:
@@ -76,10 +75,11 @@ def revision(db, account_ids) -> str:
 
 
 def cached_endpoint(name: str, stale: bool = False, *, seed_ids=None):
-    """Для синхронных эндпоинтов с аргументами db и account_id; ключ — все остальные аргументы.
+    """Cache synchronous endpoints by arguments, resolved cabinets and viewer scope.
 
-    stale=True: при изменившихся данных сразу отдаётся прошлый результат (не старше
-    STALE_SECONDS), а новый считается в фоне в отдельной сессии той же базы."""
+    With stale=True, background refreshes use a separate database session.
+    Explicit report refreshes still wait for the current revision.
+    """
     import functools
     import inspect
 
@@ -147,10 +147,11 @@ def _background(full_key, key_lock, current, refresh, context):
 
 def get_or_compute(db, key, account_ids, compute, ttl: int = TTL_SECONDS, current: str | None = None,
                    refresh=None):
-    """Одинаковые параллельные запросы ждут один расчёт, а не считают каждый своё.
+    """Share a single calculation among concurrent requests for the same key.
 
-    current — своя ревизия входных данных, если расчёт зависит не от всего кабинета.
-    refresh — расчёт в отдельной сессии: с ним устаревший результат отдаётся сразу."""
+    Pass current to limit invalidation to the relevant inputs. Supplying refresh
+    allows stale reads for up to STALE_SECONDS while a background worker updates the entry.
+    """
     full_key = (str(db.get_bind().url), key)
     current = revision(db, account_ids) if current is None else current
     with _lock:

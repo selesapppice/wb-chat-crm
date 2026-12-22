@@ -90,7 +90,7 @@ def set_viewer_accounts(raw: str | None, *, read_only: bool = False):
 
 
 def narrow_all(ids):
-    """«Все» учитывает личный набор. Скрытые ИП не подставляются при пустой выборке наблюдателя."""
+    """Keep an empty selection empty for read-only viewers so hidden cabinets stay hidden."""
     chosen = viewer_accounts.get()
     available = list(ids)
     if chosen is None:

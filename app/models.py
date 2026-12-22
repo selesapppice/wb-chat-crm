@@ -298,7 +298,7 @@ class SyncLog(Base):
 
 
 class ProductSnapshot(Base):
-    """Локальный кеш карточки и цены товара. UI никогда не ждёт WB при открытии."""
+    """Cached product details and price for opening the card without a WB request."""
 
     __tablename__ = "product_snapshots"
     __table_args__ = (
@@ -317,7 +317,7 @@ class ProductSnapshot(Base):
 
 
 class OrderSnapshot(Base):
-    """Связка чата с заказом по goodCard.rid и обогащённые поля заказа."""
+    """Order details linked to a chat through goodCard.rid."""
 
     __tablename__ = "order_snapshots"
     __table_args__ = (
@@ -347,7 +347,7 @@ class OrderSnapshot(Base):
 
 
 class ReviewSnapshot(Base):
-    """Текущая версия отзыва и первая версия, которую успела увидеть CRM."""
+    """Current review and the first version observed by the CRM."""
 
     __tablename__ = "review_snapshots"
     __table_args__ = (
@@ -583,7 +583,7 @@ class SalesReportOperation(Base):
 
 
 class OfficialOrderFeedSnapshot(Base):
-    """Строка официальной ленты Analytics API, отдельно от наблюдений F12."""
+    """Official Analytics API order stored separately from F12 observations."""
 
     __tablename__ = "official_order_feed_snapshots"
     __table_args__ = (UniqueConstraint("account_id", "srid", name="uq_official_feed_account_srid"),)
@@ -605,7 +605,7 @@ class OfficialOrderFeedSnapshot(Base):
 
 
 class ItemRatingSnapshot(Base):
-    """Агрегированный рейтинг артикула из официального Analytics API."""
+    """Aggregate product rating from the WB Analytics API."""
 
     __tablename__ = "item_rating_snapshots"
     __table_args__ = (UniqueConstraint("account_id", "nm_id", name="uq_item_rating_account_nm"),)
@@ -742,7 +742,7 @@ class ChatNote(Base):
 
 
 class ManagerReport(Base):
-    """Локальный отчёт сотрудника по конкретному чату; в WB не отправляется."""
+    """Internal staff report for a chat. Reports are never sent to WB."""
 
     __tablename__ = "manager_reports"
     __table_args__ = (
@@ -891,11 +891,11 @@ class ReturnSnapshot(Base):
 
 
 class ReturnHistorySnapshot(Base):
-    """Сохранённый факт возврата из отчёта продаж WB.
+    """Return recorded in the WB sales report.
 
-    Отчёт не заменяет заявку покупателя: в нём нет её причины и доступных
-    действий. Он нужен, чтобы по точному srid показать старый возврат после
-    закрытия 14-дневного окна Returns API.
+    An exact srid match identifies the return after the 14-day Returns API
+    window closes. The report omits the buyer's reason and the actions
+    available on the original claim.
     """
 
     __tablename__ = "return_history_snapshots"
@@ -926,7 +926,7 @@ class ReturnScanProgress(Base):
 
 
 class ReturnActionLog(Base):
-    """Неизменяемый журнал попыток отправить решение по заявке WB."""
+    """Append-only log of attempts to submit a return decision to WB."""
 
     __tablename__ = "return_action_logs"
     __table_args__ = (
@@ -1091,7 +1091,7 @@ class NegativeThresholdChange(Base):
 
 
 class NegativeReason(Base):
-    """Manager-created reason, immutable after creation until catalog rules are agreed."""
+    """Manager-defined reason that cannot be edited after creation."""
 
     __tablename__ = "negative_reasons"
 

@@ -1,4 +1,4 @@
-"""Локальные отчёты менеджеров, привязанные к чату и кабинету WB."""
+"""Local staff reports linked to a chat and its WB cabinet."""
 
 from __future__ import annotations
 
@@ -857,12 +857,11 @@ def _report_summary(db, account_id="all", date_from=None, date_to=None,
                 item["reported_returns"] += 1
             item["operation_count"] += 1
             item["reported_amount_kopecks"] += operation.amount_kopecks
-    # Без точной связи с отзывом нельзя считать уникальные перекрытия негатива.
+    # Count coverage only for exact review matches.
     unique_review_keys = set(latest_result_by_review)
     covered_negative = len(covered_review_keys)
     incoming_covered = len(incoming_covered_keys)
-    # Группируем по дате публикации отзыва, а не по дате его загрузки в CRM.
-    # Без даты WB отзыв не попадает в график: иначе импорт выглядел бы как всплеск негатива.
+    # Skip undated reviews. Using import time would create artificial spikes in the trend.
     trend: dict[str, dict] = {}
     for row, event in events:
         event_day = business_day(event.negative_at)

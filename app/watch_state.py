@@ -1,4 +1,4 @@
-"""Какие кабинеты сейчас открыты у сотрудников. Только память процесса, в БД не пишется."""
+"""Track cabinets open in staff sessions in process memory only."""
 import threading
 import time
 
@@ -26,7 +26,7 @@ def is_hot(account_id: str, ttl: int, now: float | None = None) -> bool:
 
 
 def should_run(label: str, account_id: str, hot_ttl: int, cold_interval: int, now: float | None = None) -> bool:
-    """Открытые кабинеты обновляются каждый цикл, остальные не чаще cold_interval."""
+    """Poll active cabinets every cycle and throttle the rest by cold_interval."""
     current = time.monotonic() if now is None else now
     if is_hot(account_id, hot_ttl, current):
         return True

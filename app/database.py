@@ -93,7 +93,7 @@ PERFORMANCE_INDEXES = (
 
 
 def ensure_message_search(target_engine) -> bool:
-    """Триграммный FTS5 по сообщениям: быстрый предфильтр, точное совпадение всё равно проверяет REGEXP."""
+    """Use FTS5 trigrams to narrow the search before REGEXP verifies each match."""
     if target_engine.dialect.name != "sqlite":
         return False
     try:
@@ -138,7 +138,7 @@ def refresh_statistics() -> None:
 
 
 def prune_sync_logs(days: int = 30) -> int:
-    """sync_logs растёт каждые 20 с на кабинет и нигде не чистился."""
+    """Delete sync logs older than the retention period and return the row count."""
     from datetime import datetime, timedelta, timezone
     from sqlalchemy import delete
     from .models import SyncLog
@@ -263,9 +263,8 @@ def migrate_sqlite_schema(target_engine) -> None:
                     UPDATE sync_state SET last_success_at = last_sync_at WHERE status = 'success'
                 """))
 
-        # v0.4.2 подставляла «Виден» при полном отсутствии явного статуса.
-        # После добавления provenance такой legacy-результат нельзя выдавать за
-        # подтверждение WB. Явные v0.5.0-статусы имеют status_raw и не затрагиваются.
+        # v0.4.2 defaulted to visible when WB omitted the status. Preserve explicit
+        # statuses recorded in status_raw since v0.5.0.
         if "review_snapshots" in table_names:
             connection.execute(text("""
                 UPDATE review_snapshots

@@ -57,7 +57,7 @@ def saved_read_counts(db: Session, account_ids, *, include_last_seen=False):
         return counts
     raw = ReviewSnapshot.raw_json
     mark = case((func.json_valid(raw) == 1, func.json_type(raw, "$.wasViewed")), else_=None)
-    # Parsing every review's JSON took over a second on 4 cabinets; this is polled every 2 s.
+    # Cache per cabinet to avoid parsing every review on each poll.
     for account in counts:
         summary = get_or_compute(
             db, ("review_read_counts", account, include_last_seen), [account],

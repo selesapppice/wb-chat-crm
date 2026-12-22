@@ -163,8 +163,7 @@ def official_claim_price(raw):
 
 
 def seller_claim_price(raw):
-    # Seller UI verified 2026-12-07: price=1328, currencyCode=643 => 1328 RUB.
-    # This is a claim value, not proof of payment.
+    # Seller lists RUB claim prices in rubles. The claim amount alone cannot confirm payment.
     currency = {"643": "RUB", "933": "BYN", "051": "AMD"}.get(str(raw.get("currencyCode", "")).strip())
     if currency is None:
         return None, None

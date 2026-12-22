@@ -17,7 +17,7 @@ def review_revision(db, account):
     from .response_cache import write_generation
     model = ReviewSnapshot
     mine = model.account_id == account
-    # Separate subqueries let SQLite answer each aggregate from its own index (90 ms -> 1 ms).
+    # Separate subqueries let SQLite use a different index for each aggregate.
     row = db.execute(select(*(select(value).where(mine).scalar_subquery() for value in (
         func.count(), func.max(model.id), func.max(model.updated_at), func.max(model.last_seen_at))))).one()
     return repr((*row, write_generation(model.__tablename__, account)))

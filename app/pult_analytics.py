@@ -1,8 +1,8 @@
-"""Read-only analytics of the colleague's CRM pult, fetched over a restricted SSH key.
+"""Read-only CRM analytics via a restricted SSH key.
 
-The server key may only run /usr/local/libexec/crm-analytics-export, which prints
-the same JSON as the pult's owner-only ``GET /аналитика/данные``. No shell,
-tunnel or writes are possible with it. Results are cached for a few minutes.
+Limit the server key to /usr/local/libexec/crm-analytics-export and disable
+shell access and forwarding. The command returns the same JSON as the
+owner-only ``GET /аналитика/данные`` endpoint.
 """
 from __future__ import annotations
 
@@ -104,7 +104,6 @@ class RestrictedExport:
 
 
 def get_transport(settings):
-    """Replace this factory with an approved adapter. The default never tries HTTP."""
     return RestrictedExport(settings)
 
 

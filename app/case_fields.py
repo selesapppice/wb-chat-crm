@@ -102,7 +102,7 @@ def _has_product_price(data):
 
 
 def _return_detail(raw: dict[str, Any], keys: tuple[str, ...]) -> Any:
-    """Ищет реквизит заявки, не заходя в actions и не путая причину с названием кнопки."""
+    """Skip actions because a button label can be mistaken for the claim reason."""
     for key in keys:
         value = raw.get(key)
         if value not in (None, "", [], {}):

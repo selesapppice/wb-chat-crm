@@ -67,10 +67,9 @@ def observe_rating(db: Session, review: ReviewSnapshot, rating: int | None, obse
 
 def reconcile_earlier_rating(db: Session, review: ReviewSnapshot,
                              rating: int | None, observed_at: datetime) -> None:
-    """Fill a missing negative from a late older F12 fact without changing the present.
+    """Replay this review's history to fill a missing negative rating from older F12 data.
 
-    Only this review's version history is replayed. An existing negative event
-    stays immutable until an explicit correction rule is agreed.
+    Preserve both the current rating and any previously recorded negative event.
     """
     if type(rating) is not int or not 1 <= rating <= 5:
         return

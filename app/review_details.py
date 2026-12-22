@@ -155,7 +155,7 @@ def _edge_rows(db, account):
 
 
 def _account_edges(db, account):
-    """Scanning every review's JSON for links took ~0.2 s per cabinet on each review page."""
+    """Cache links per cabinet to avoid scanning all review JSON on every page."""
     from .response_cache import get_or_compute
     from .review_units import REVIEW_CACHE_SECONDS, review_revision
     return get_or_compute(db, ("review_edges", account), [account], lambda: _edge_rows(db, account),

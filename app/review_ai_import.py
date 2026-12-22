@@ -180,7 +180,7 @@ def _candidate(snapshot, cabinet, wb_id, rec_id):
     text, pros, cons = (_words(value) for value in (review["текст"], raw.get("pros"), raw.get("cons")))
     extras = " · ".join(f"{key}: {value}" for key, value in (("Достоинства", pros), ("Недостатки", cons)) if value)
     full = "\n".join(part for part in (text, extras) if part)
-    # crm/актуальные_ответы.source and crm/телеграм_жалобы.digest from the 4 December handoff.
+    # Keep both digests compatible with crm/актуальные_ответы.source and crm/телеграм_жалобы.digest.
     version = _digest(["public-answer-source-v1", review["cabinet_id"], cabinet, wb_id, "feedback", review["nm_id"],
                        review["артикул_продавца"], full, review["оценка"], review["родитель_wb_id"], review["потомок_wb_id"]])
     state, answer = "unavailable", None

@@ -1,8 +1,4 @@
-"""Excel export of account-scoped reports and actual operations.
-
-Contact details and free-text notes are deliberately outside this provisional
-field set: TZ 2.0 leaves their export permissions for later agreement.
-"""
+"""Export account-scoped reports and operations without contact details or free-text notes."""
 
 from __future__ import annotations
 

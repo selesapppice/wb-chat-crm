@@ -207,7 +207,7 @@ def review_page(db, conditions, page, page_size):
     if offset >= total:
         return total, []
     order = (row.updated_at.desc(), row.id.desc())
-    # Selecting whole rows made SQLite scan the table (0.4 s); the ids come from the index.
+    # Page through indexed IDs first to avoid a full table scan in SQLite.
     ids = select(row.id).where(*conditions).order_by(*order).limit(page_size).offset(offset)
     rows = db.scalars(select(row).where(row.id.in_(ids)).order_by(*order)).all()
     return total, rows

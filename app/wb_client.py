@@ -15,7 +15,7 @@ class WBAPIError(RuntimeError):
 
 
 def network_error_message(label: str, url: str, exc: httpx.RequestError) -> str:
-    """Даёт человеку точную причину сетевой ошибки, не раскрывая заголовки и токен."""
+    """Describe the network failure without including request headers or credentials."""
     host = urlparse(url).hostname or url.split("/", 1)[0] or "WB API"
     detail = str(exc).strip().replace("\n", " ")[:240]
     if isinstance(exc, (httpx.ConnectTimeout, httpx.ReadTimeout, httpx.WriteTimeout, httpx.PoolTimeout)):
@@ -248,7 +248,7 @@ class WBChatClient:
         )
 
     async def refresh_reply_sign(self, wb_chat_id: str) -> str:
-        """Возвращает свежий replySign, не разбирая и не изменяя его формат."""
+        """Treat the refreshed WB replySign as an opaque value."""
         for chat in await self.list_chats():
             raw_id = next(
                 (chat.get(key) for key in ("chatID", "chatId", "chat_id", "id") if chat.get(key) not in (None, "")),

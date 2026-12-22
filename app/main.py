@@ -146,7 +146,7 @@ DbSession = Annotated[Session, Depends(get_db)]
 
 
 def run_sync_in_worker(account_id: str) -> dict[str, Any]:
-    """Сеть и обработка тысяч чатов идут вне главного потока интерфейса."""
+    """Run chat sync in a worker with its own event loop and database session."""
     with SessionLocal() as session:
         return asyncio.run(sync_account(session, settings, account_id))
 
@@ -210,7 +210,7 @@ async def _run_background_round(worker, label, slots=None, *, only=None):
         cold_interval = min(60, cold_interval)
     due = [key for key in accounts if (only is None or key in only) and watch_state.should_run(
         label, key, settings.watch_ttl_seconds, cold_interval)]
-    # Открытые у сотрудников кабинеты идут первыми, остальные — в оставшихся слотах.
+    # Give active cabinets first access to the limited sync slots.
     due.sort(key=lambda key: not watch_state.is_hot(key, settings.watch_ttl_seconds))
     if slots is None:
         slots = asyncio.Semaphore(max(1, settings.sync_concurrency))
@@ -290,7 +290,7 @@ async def background_sync_loop() -> None:
 
 
 async def background_case_sync_loop() -> None:
-    # Даём первому циклу чатов сохранить goodCard.rid и nmID.
+    # Give chat sync a head start to save goodCard.rid and nmID.
     await asyncio.sleep(2)
     slots = asyncio.Semaphore(max(1, settings.sync_concurrency))
     while True:
@@ -1403,7 +1403,7 @@ def list_accounts(db: DbSession, request: Request, include_read_marks: bool = Tr
     principal = getattr(request.state, "auth_user", None)
     if principal is None or READ_ONLY not in principal.permissions:
         watch_state.mark_watched(watch_state.parse_watch(watch))
-    # Несколько вкладок опрашивают эндпоинт каждые 2 с: тяжёлый расчёт делаем один раз в секунду.
+    # Share the account summary across tabs polling for the same reader.
     payload = response_cache.ttl_cached(db, ("accounts", include_read_marks, db.info.get("reader_id")), 1.0,
                                         lambda: _accounts_payload(db, include_read_marks))
     if principal is None or principal.is_owner:
@@ -1918,10 +1918,9 @@ def list_chats(
             Message.text.regexp_match(pattern),
         ).correlate(Chat))
         if len(needle) >= 3 and db.execute(text("SELECT 1 FROM sqlite_master WHERE name='messages_fts'")).first():
-            # Трёхсимвольный минимум триграмм; запрос в кавычках = точная подстрока.
+            # Quote the trigram query so FTS treats search operators as literal text.
             phrase = '"' + needle.replace('"', '""') + '"'
-            # Uncorrelated on purpose: inside EXISTS SQLite re-ran the FTS lookup
-            # for every chat (52 s on 4 cabinets); here it runs once.
+            # A correlated EXISTS would repeat the FTS lookup for every chat.
             message_condition = tuple_(Chat.id, Chat.account_id).in_(select(Message.chat_id, Message.account_id).where(
                 Message.id.in_(select(literal_column("rowid")).select_from(text("messages_fts")).where(
                     text("messages_fts MATCH :fts").bindparams(fts=phrase))),

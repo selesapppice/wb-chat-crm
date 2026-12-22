@@ -41,7 +41,7 @@ class BridgeError(ValueError):
 
 
 def purge_observations(session: Session, *, retention_days: int, account_id: str | None = None, commit: bool = True) -> int:
-    """Удаляет только очищенные discovery-response, не затрагивая бизнес-кеш CRM."""
+    """Expire sanitized observations without clearing the CRM cache."""
     days = max(1, min(int(retention_days), 3650))
     cutoff = utcnow() - timedelta(days=days)
     statement = delete(InternalWbObservation).where(InternalWbObservation.observed_at < cutoff)
@@ -54,7 +54,7 @@ def purge_observations(session: Session, *, retention_days: int, account_id: str
 
 
 def clear_observations(session: Session, *, account_id: str | None = None) -> int:
-    """Ручная очистка диагностического сырья; привязки SID и бизнес-данные остаются."""
+    """Clear diagnostics while preserving SID bindings and CRM records."""
     statement = delete(InternalWbObservation)
     if account_id:
         statement = statement.where(InternalWbObservation.account_id == account_id)
@@ -284,7 +284,7 @@ def ingest(session: Session, payload: dict[str, Any], *, allowed_hosts: set[str]
                 method=method,
             )
     except Exception:
-        # Неизвестная/изменившаяся внутренняя схема не должна ломать ingest.
+        # Preserve the observation even when the adapter cannot parse a changed WB schema.
         pass
     session.commit()
     return True, row.id

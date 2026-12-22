@@ -44,7 +44,7 @@ def _percent(value):
 
 
 def calculated_price(retail_price_with_disc, spp):
-    """Цена для покупателя после СПП: расчётная, не приходит из WB готовой."""
+    """Estimate the buyer price after SPP from the discount fields provided by WB."""
     try:
         base, percent = Decimal(retail_price_with_disc), Decimal(spp)
     except (TypeError, ValueError, InvalidOperation):

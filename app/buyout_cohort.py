@@ -33,7 +33,7 @@ class Buyout:
 
 
 def inputs_revision(db, account):
-    """Только то, что читает _buyout_cohort: новые сообщения и отзывы не сбрасывают дорогой расчёт."""
+    """Track only cohort inputs so messages and reviews cannot invalidate the calculation."""
     from .response_cache import write_generation
     line, history, feed = SalesReportOperation, ReturnHistorySnapshot, OfficialOrderFeedSnapshot
     parts = (
@@ -46,7 +46,7 @@ def inputs_revision(db, account):
 
 
 def buyout_cohort(db, accounts, *, today=None):
-    """Каждый кабинет считается и кэшируется отдельно: при новых данных пересчитывается только он."""
+    """Cache each cabinet independently so changes affect only its own cohort."""
     from .response_cache import get_or_compute
     today = today or datetime.now(MOSCOW).date()
     for account in accounts:

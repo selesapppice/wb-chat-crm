@@ -304,6 +304,6 @@ def apply_internal_observation(
             and method == "POST" and source_key == "order_feed_internal"):
         return {"adapter": "order_feed_internal_v1", "changed": _apply_order_feed(session, account_id, response, observed_at)}
     if host == "marketplace.wildberries.ru" and path in {FBS_ORDERS_PATH, DBS_ORDERS_PATH}:
-        # Endpoint подтверждён, но продавец вернул orders=[]: поля непустого заказа пока не доказаны.
+        # Empty orders lists establish the endpoint but leave the order schema unknown.
         return {"adapter": "orders_schema_pending_nonempty_sample", "changed": 0}
     return {"adapter": None, "changed": 0}

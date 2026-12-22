@@ -21,7 +21,7 @@ class WBCaseHTTPError(WBAPIError):
 
 
 def pick_nested(value: Any, keys: tuple[str, ...], depth: int = 0) -> Any:
-    """Аккуратно находит поле в разных версиях ответов WB без привязки к одному shape."""
+    """Find a nested field across WB response formats."""
     if depth > 6:
         return None
     if isinstance(value, dict):
@@ -126,7 +126,7 @@ def scoped_marketplace_orders(orders, known):
 
 
 def return_claim_items(payload: dict[str, Any]) -> list[dict[str, Any]]:
-    """Принимает актуальную и старые обёртки ответа списка заявок WB."""
+    """Unwrap current and legacy WB claim lists."""
     check_wb_response_flags(payload)
     value: Any = payload
     for _ in range(4):
@@ -188,7 +188,7 @@ def advance_claim_page(seen: set[str], expected: int | None, page: list[dict], t
 
 
 def sale_items(payload: dict[str, Any]) -> list[dict[str, Any]]:
-    """Разворачивает список строк официального отчёта продаж и возвратов."""
+    """Reject incomplete pages of the official sales and returns report."""
     check_wb_response_flags(payload)
     if not isinstance(payload, dict):
         raise WBAPIError("WB не подтвердил получение отчёта продаж и возвратов")
@@ -199,7 +199,7 @@ def sale_items(payload: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 class WBCaseClient:
-    """Чтение обращений WB и однократная запись по подтверждённому действию сотрудника."""
+    """Read WB cases and attempt each staff-confirmed write once."""
 
     def __init__(
         self,
@@ -402,7 +402,7 @@ class WBCaseClient:
         return rows
 
     async def list_feedbacks(self, *, max_items: int = 3000) -> list[dict[str, Any]]:
-        """Получает свежие отвеченные и неотвеченные отзывы, не блокируя UI."""
+        """Fetch recent reviews from both answered and unanswered lists."""
         result: list[dict[str, Any]] = []
         per_status = max(1, max_items // 2)
         page_size = min(1000, per_status)
@@ -501,7 +501,7 @@ class WBCaseClient:
         return matches[0] if len(matches) == 1 else None
 
     async def list_sales(self, *, date_from: str) -> list[dict[str, Any]]:
-        """Один проход отчёта. Пагинация продолжится следующим фоновым циклом."""
+        """Fetch one report page. The next sync cycle resumes pagination."""
         payload = await self._request(
             "GET",
             f"{self.statistics_base_url}/api/v1/supplier/sales",

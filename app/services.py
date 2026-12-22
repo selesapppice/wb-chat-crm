@@ -246,14 +246,14 @@ def _parse_datetime(value: Any) -> datetime:
 
 
 def _datetime_identity(value: datetime | None) -> str | None:
-    """SQLite возвращает naive UTC, а WB parser — aware UTC; для diff это одна дата."""
+    """Compare naive SQLite UTC values and timezone-aware WB UTC values as the same instant."""
     if value is None:
         return None
     return value.replace(tzinfo=None).isoformat(timespec="microseconds")
 
 
 def _wb_timestamp(data: dict[str, Any], *fallback_keys: str, default: Any = None) -> Any:
-    """WB хранит актуальное время чатов и событий в addTimestamp."""
+    """Prefer addTimestamp for both WB chats and events."""
     return _pick(data, "addTimestamp", *fallback_keys, default=default)
 
 
@@ -503,8 +503,7 @@ async def sync_account(session: Session, settings: Settings, account_id: str) ->
         needed = None if full_snapshot else {wb_chat_id for _, wb_chat_id, _ in event_rows}
         incoming_ids = list({event_id for _, _, event_id in event_rows})
 
-        # Все сетевые ожидания закончены. Только теперь начинаем короткую запись в SQLite,
-        # чтобы интерфейс не зависал на время загрузки следующих страниц WB.
+        # Fetch WB pages before taking the SQLite write lock so other requests can proceed.
         session.rollback()
         with _chat_write(session):
             reserve_registry_write(session)
@@ -647,8 +646,8 @@ async def sync_account(session: Session, settings: Settings, account_id: str) ->
             # A full list also repairs stale counts in chats without new events.
             changed_chat_ids.update(reconcile_unread(
                 session, account_id, chats_by_wb_id.values(), changed=message_chat_ids, incoming=incoming_messages))
-            # Полный снимок восстанавливает заказы и у ранее сохранённых чатов.
-            # Между снимками проверяем только чаты из событий, включая повторные.
+            # Full snapshots repair orders for existing chats. Between snapshots, include
+            # every chat in the event batch, even when WB replays an event.
             if opening_events:
                 session.flush()
                 project_cards(session, account_id, {c.id: c for c in chats_by_wb_id.values()}, opening_events)
