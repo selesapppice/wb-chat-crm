@@ -1,5 +1,6 @@
 from app.case_services import review_status_details
 
+
 def test_review_state_belongs_to_review():
     assert review_status_details({"answer": {"state": "wbRu"}})["code"] == "unknown"
     result = review_status_details({"state": "none"})

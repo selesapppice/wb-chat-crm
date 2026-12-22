@@ -1,4 +1,5 @@
-"""No live credentials or external calls. Regression tests for draft and directory input."""
+"""Check buyer event validation and cabinet names from local settings."""
+
 from datetime import datetime, timezone
 import json
 from types import SimpleNamespace

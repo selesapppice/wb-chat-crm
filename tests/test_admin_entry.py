@@ -1,4 +1,4 @@
-"""Exercise the real password gate on a disposable laptop-only database."""
+"""Test first sign-in and team access with a temporary SQLite database."""
 import os
 from pathlib import Path
 import socket
@@ -28,7 +28,7 @@ def protected(tmp_path, monkeypatch):
     Base.metadata.create_all(engine)
     sessions = sessionmaker(engine, autoflush=False, expire_on_commit=False)
     with sessions.begin() as db:
-        db.add(Account(id="zhelezoglo", name="Тестовый · тест", token_env="TEST", enabled=True))
+        db.add(Account(id="zhelezoglo", name="Команда «Маяк»", token_env="TEST", enabled=True))
     settings = Settings(_env_file=None, database_url=url, app_mode="live", active_accounts="zhelezoglo",
                         backup_enabled=False, allow_send_messages=False, enable_internal_wb_capture=False)
     monkeypatch.setattr(main, "settings", settings)
@@ -91,7 +91,7 @@ def test_team_browser(protected, monkeypatch, owner_step_ready):
     import base64
     from app import two_factor
     if os.name != "nt":
-        # The target laptop exercises real Windows encryption.
+        # DPAPI is only available on Windows.
         monkeypatch.setattr(two_factor, "protect", lambda uid, secret: secret[::-1])
         monkeypatch.setattr(two_factor, "unprotect", lambda uid, ciphertext: ciphertext[::-1])
     seconds = 1_880_000_000

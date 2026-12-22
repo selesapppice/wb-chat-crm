@@ -20,6 +20,7 @@ from app.review_catalog import product_cover
 
 
 ACCOUNT = "zhelezoglo"
+BUYER_NAME = "Вера"
 ORIGIN = "http://127.0.0.1:8169"
 PHOTO = "https://feedbackphotos01.wbbasket.ru/synthetic/review.jpg"
 CLAIM = "https://claim-basket-03.wbbasket.ru/synthetic/return.jpg"
@@ -37,8 +38,8 @@ def test_manual_chat_files_and_customer_galleries(tmp_path, monkeypatch, sign_in
     Base.metadata.create_all(engine)
     sessions = sessionmaker(engine, expire_on_commit=False)
     with sessions.begin() as db:
-        db.add(Account(id=ACCOUNT, name="Тестовый · тест", enabled=True, token_env="TEST"))
-        db.add(Chat(id=1, account_id=ACCOUNT, wb_chat_id="test-chat", buyer_name="Тест", article="100",
+        db.add(Account(id=ACCOUNT, name="Фотолавка «Луч»", enabled=True, token_env="TEST"))
+        db.add(Chat(id=1, account_id=ACCOUNT, wb_chat_id="test-chat", buyer_name=BUYER_NAME, article="100",
                     raw_json=json.dumps({"goodCard": {"rid": "test-order", "nmID": 100}})))
         db.add(ProductSnapshot(account_id=ACCOUNT, nm_id="100",
                                card_json=json.dumps({"nm_id": 100, "photo_url": PRODUCT_PHOTO})))
@@ -48,7 +49,7 @@ def test_manual_chat_files_and_customer_galleries(tmp_path, monkeypatch, sign_in
         db.add(Message(id=1, account_id=ACCOUNT, chat_id=1, wb_event_id="test-message", sender="buyer",
                        raw_json=json.dumps({"message": {"attachments": attachments}})))
         db.add(ReviewSnapshot(id=2, account_id=ACCOUNT, feedback_id="test-feedback", rid="test-order", nm_id="100",
-                              rating=5, current_text="Синтетический отзыв", media_json=json.dumps({
+                              rating=5, current_text="Прикрепила фото и видео распаковки.", media_json=json.dumps({
                                   "photos": [{"fullSizeUrl": PHOTO}], "video": {"link": STREAM}})))
         db.add(ReturnSnapshot(id=3, account_id=ACCOUNT, request_number="test-claim", rid="test-order",
                               source="internal", read_only=True, raw_json=json.dumps({
@@ -224,7 +225,7 @@ def test_manual_chat_files_and_customer_galleries(tmp_path, monkeypatch, sign_in
         }""")
         assert len(product_traffic) > previous_requests
         expect(page.locator("#chatList .chat-product-photo")).to_have_count(0)
-        expect(page.locator("#chatList .chat-avatar")).to_have_text("Т")
+        expect(page.locator("#chatList .chat-avatar")).to_have_text(BUYER_NAME[0])
         assert not errors
         browser.close()
     client.close()

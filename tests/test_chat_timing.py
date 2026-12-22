@@ -50,8 +50,8 @@ def test_same_timestamp_reaches_open_chat_and_sources(tmp_path, monkeypatch, sig
     sessions = sessionmaker(engine, autoflush=False, expire_on_commit=False)
     with sessions.begin() as db:
         bind_fixture(db, ACCOUNT)
-        db.add(Account(id=ACCOUNT, name="Тестовый · тест", token_env="TEST"))
-        db.add(Chat(id=1, account_id=ACCOUNT, wb_chat_id="a", buyer_name="Тест", updated_at=utcnow()))
+        db.add(Account(id=ACCOUNT, name="Поддержка «Эхо»", token_env="TEST"))
+        db.add(Chat(id=1, account_id=ACCOUNT, wb_chat_id="a", buyer_name="Анна", updated_at=utcnow()))
         db.add(SyncState(account_id=ACCOUNT, source="chat_snapshot", status="success", last_sync_at=utcnow()))
         db.add(Message(id=1, account_id=ACCOUNT, chat_id=1, wb_event_id="old", sender="buyer", text="Старт"))
 

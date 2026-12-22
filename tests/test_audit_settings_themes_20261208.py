@@ -1,4 +1,5 @@
-"""Audit-only reproducer. Production app unchanged; synthetic DB and local intercepted requests."""
+"""Check theme permissions, saved preferences and demo chat visibility in the browser."""
+
 import json
 import os
 from urllib.parse import urlsplit
@@ -89,7 +90,7 @@ def test_audit_settings_themes(employees, sign_in_pilot, tmp_path):
         outcomes["dark_f5"] = True
 
         settings()
-        # Experimental themes now require ownership, not a separate password.
+        # A forced click on the hidden theme must still respect the employee's role.
         expect(page.locator("#developerPassword, #unlockDeveloper, #lockDeveloper")).to_have_count(0)
         expect(page.locator("html")).to_have_attribute("data-owner-themes", "no")
         expect(page.locator("#developerThemes")).to_be_hidden()
@@ -189,7 +190,7 @@ def test_audit_settings_themes(employees, sign_in_pilot, tmp_path):
         page.evaluate("""() => {
           const card = {review:{status_label:'none', status_code:'other',status_source:'internal',
             lookup:'matched', feedback_id:'synthetic-review', status_explicit:true,status_raw:'none',
-            text:'Синтетический отзыв для аудита'},case_context:{review_rating:3},return:{}};
+            text:'Упаковка помята, товар цел.'},case_context:{review_rating:3},return:{}};
           state.activeChat.case_card = card;
           document.getElementById('orderDrawer').classList.remove('hidden');
           showOrderTab('review');
@@ -217,7 +218,7 @@ def test_audit_settings_themes(employees, sign_in_pilot, tmp_path):
         }""")
         assert not outcomes["legacy_demo_in_live"]["demo_in_list"]
         assert outcomes["legacy_demo_in_live"]["mode"] == "live"
-        snapshot("settings-audit-legacy-demo-visible-in-live")
+        snapshot("settings-audit-legacy-demo-hidden-in-live")
         outcomes["page_errors"] = errors
         outcomes["blocked_unexpected_requests"] = unexpected
         (EVIDENCE / "SETTINGS_THEMES_BROWSER_20261208.json").write_text(json.dumps(outcomes, ensure_ascii=False, indent=2), encoding="utf-8")

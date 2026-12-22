@@ -110,7 +110,7 @@ def crm(tmp_path, monkeypatch):
     env = SimpleNamespace(now=1_884_000_000, path=path, browser=browser, boss=browser(), worker=browser())
     monkeypatch.setattr(two_factor, "now_seconds", lambda: env.now)
     if os.name != "nt":
-        # The production laptop exercises real Windows DPAPI. Other CI hosts use a stand-in.
+        # DPAPI is only available on Windows.
         def transform(user_id, data):
             mask = hashlib.shake_256(str(user_id).encode()).digest(len(data))
             return bytes(a ^ b for a, b in zip(data, mask))

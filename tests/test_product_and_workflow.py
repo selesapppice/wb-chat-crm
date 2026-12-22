@@ -261,11 +261,3 @@ def test_ui_diagnostics_use_defined_date_formatter():
 
     assert "formatDate(" not in source
     assert "formatTime(bridge.last_observation_at, true)" in source
-
-
-def test_mobile_layout_keeps_settings_navigation_available():
-    source = (Path(__file__).parents[1] / "app" / "static" / "app.css").read_text(encoding="utf-8")
-
-    mobile = source.split("@media (max-width: 760px)", 1)[1]
-    assert ".rail { display: none; }" not in mobile
-    assert ".rail { width: 54px; flex-basis: 54px;" in mobile

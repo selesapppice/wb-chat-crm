@@ -26,7 +26,7 @@ def pilot(monkeypatch, tmp_path, owner_step_ready):
     Base.metadata.create_all(engine)
     sessions = sessionmaker(engine, autoflush=False, expire_on_commit=False)
     with sessions.begin() as db:
-        db.add(Account(id=ACCOUNT, name="Тестовый · тест", token_env="TEST", enabled=True))
+        db.add(Account(id=ACCOUNT, name="Отдел «Баланс»", token_env="TEST", enabled=True))
         db.add_all(Chat(id=n, account_id=ACCOUNT, wb_chat_id=f"chat-{n}", is_demo=n == 3)
                    for n in (1, 2, 3))
 
@@ -72,7 +72,7 @@ def pilot(monkeypatch, tmp_path, owner_step_ready):
 
 def _reply(sessions, uid, *, chat=1, receipt_chat=None, receipt_actor=None,
            sender="seller", delivery="sent", receipt="sent", linked=True):
-    # Never invoke a send route or a WB client. Model only the evidence left after a send.
+    # The access check uses the stored message and its delivery receipt.
     with sessions.begin() as db:
         message = Message(account_id=ACCOUNT, chat_id=chat, wb_event_id=f"local-{ACCOUNT}-{chat}-{uuid4()}",
                           sender=sender, text="Тестовое сообщение", actor_user_id=uid, delivery_status=delivery)
