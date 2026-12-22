@@ -1,6 +1,7 @@
 """Build the order drawer from locally stored data only."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
 from math import isfinite
 from typing import Any
@@ -337,31 +338,69 @@ def _review_payload(session, chat, rid, review, detail, candidates):
     }
 
 
-def case_card_payload(session: Session, chat: Chat, *, demo: bool = False, return_number: str | None = None) -> dict[str, Any]:
-    if demo or chat.is_demo:
-        return demo_case_card(chat)
+@dataclass
+class _CaseReturns:
+    summary: dict[str, Any]
+    context: dict[str, Any]
+    dates_by_kind: dict[str, set[str]]
+    refreshed_at: str | None
 
-    good = _good_card(chat)
-    order, rid = _chat_order(session, chat, good)
-    from .return_links import identifiers
 
-    articles = identifiers(good, ("nmID", "nmId", "nm_id"))
-    if chat.article:
-        articles.add(chat.article)
-    article = next(iter(articles)) if len(articles) == 1 else None
-    article = article or (order.nm_id if order and len(articles) < 2 else None)
-    product = None
-    if article:
-        product = session.scalar(
-            select(ProductSnapshot).where(
-                ProductSnapshot.account_id == chat.account_id,
-                ProductSnapshot.nm_id == article,
-            )
+def _claim_dates(claims, return_snapshot, return_fields):
+    from .return_workspace import CREATED, _claim_date, claim_fields
+    from .return_f12 import return_display_raw
+
+    claim_dates = []
+    dates_by_kind = {"order_at": set(), "delivery_at": set()}
+    for claim in claims:
+        if claim is return_snapshot:
+            stamp = return_fields.get("created_at")
+            fields_for_order = return_fields
+        else:
+            original_claim = review_raw(claim.raw_json)
+            display = return_display_raw(original_claim, request_number=claim.request_number, rid=claim.rid)
+            stamp = _claim_date(display, original_claim, CREATED, claim.source)
+            fields_for_order = claim_fields(claim, display, original_claim)
+        for key, values in dates_by_kind.items():
+            value = fields_for_order.get(key)
+            if value and _datetime(value):
+                values.add(value)
+        claim_dates.append({"request_number": claim.request_number, "created_at": stamp})
+    return claim_dates, dates_by_kind
+
+
+def _return_notice(rid, return_snapshot, claims, return_history, successful_action, return_state, return_history_state):
+    if return_snapshot:
+        return "Решение уже отправлено из CRM." if successful_action else None
+    elif claims:
+        return "С заказом связано несколько заявок. Выберите нужную по номеру."
+    elif return_history:
+        return (
+            "В отчёте WB есть возврат по заказу. Связанной заявки в загруженных данных нет."
         )
-    article = article or (order.nm_id if order else None)
-    review, detail, candidates = _chat_review(session, chat.account_id, rid, article)
+    elif not rid:
+        return "Не удалось однозначно определить заказ этого чата. По одному артикулу CRM не связывает заявки с покупателем."
+    elif return_state and return_state.status == "error":
+        return f"Источник возвратов недоступен: {return_state.last_error}"
+    elif return_state and return_state.status == "success":
+        if return_history_state and return_history_state.status == "error":
+            return (
+                "За последние 14 дней заявка не найдена. Исторический отчёт недоступен: "
+                f"{return_history_state.last_error}"
+            )
+        elif return_history_state and return_history_state.status in {"success", "partial"}:
+            return (
+                "В сохранённых заявках и операциях возврата нет совпадения с этим заказом."
+            )
+        else:
+            return "За последние 14 дней заявка не найдена; исторический отчёт загружается в фоне."
+    else:
+        return "Заявки на возврат загружаются в фоне."
+
+
+def _case_returns(session, chat, order, rid, article, return_number) -> _CaseReturns:
     from .return_links import return_claims_for_chat
-    from .return_workspace import CREATED, _claim_date, claim_fields, deadline_warning, official_claim_price, seller_claim_price
+    from .return_workspace import claim_fields, deadline_warning, official_claim_price, seller_claim_price
     from .return_f12 import return_display_raw
 
     claims = return_claims_for_chat(session, chat, order, rid)
@@ -408,22 +447,7 @@ def case_card_payload(session: Session, chat: Chat, *, demo: bool = False, retur
             claim_price, claim_currency = official_claim_price(original)
         elif return_snapshot.source == "internal_archive":
             claim_price, claim_currency = seller_claim_price(original)
-    claim_dates = []
-    dates_by_kind = {"order_at": set(), "delivery_at": set()}
-    for claim in claims:
-        if claim is return_snapshot:
-            stamp = return_fields.get("created_at")
-            fields_for_order = return_fields
-        else:
-            original_claim = review_raw(claim.raw_json)
-            display = return_display_raw(original_claim, request_number=claim.request_number, rid=claim.rid)
-            stamp = _claim_date(display, original_claim, CREATED, claim.source)
-            fields_for_order = claim_fields(claim, display, original_claim)
-        for key, values in dates_by_kind.items():
-            value = fields_for_order.get(key)
-            if value and _datetime(value):
-                values.add(value)
-        claim_dates.append({"request_number": claim.request_number, "created_at": stamp})
+    claim_dates, dates_by_kind = _claim_dates(claims, return_snapshot, return_fields)
     return_description = _return_detail(
         return_raw,
         ("userComment", "user_comment", "description", "claimText", "comment", "text", "problemDescription", "reason"),
@@ -439,42 +463,77 @@ def case_card_payload(session: Session, chat: Chat, *, demo: bool = False, retur
     return_videos = _return_detail(return_raw, ("videoPaths", "video_paths", "videos"))
     if not isinstance(return_videos, list):
         return_videos = []
-    if return_snapshot:
-        return_notice = "Решение уже отправлено из CRM." if successful_action else None
-    elif claims:
-        return_notice = "С заказом связано несколько заявок. Выберите нужную по номеру."
-    elif return_history:
-        return_notice = (
-            "В отчёте WB есть возврат по заказу. Связанной заявки в загруженных данных нет."
-        )
-    elif not rid:
-        return_notice = "Не удалось однозначно определить заказ этого чата. По одному артикулу CRM не связывает заявки с покупателем."
-    elif return_state and return_state.status == "error":
-        return_notice = f"Источник возвратов недоступен: {return_state.last_error}"
-    elif return_state and return_state.status == "success":
-        if return_history_state and return_history_state.status == "error":
-            return_notice = (
-                "За последние 14 дней заявка не найдена. Исторический отчёт недоступен: "
-                f"{return_history_state.last_error}"
+    notice = _return_notice(rid, return_snapshot, claims, return_history, successful_action, return_state, return_history_state)
+    summary = {
+        "linked_numbers": [claim.request_number for claim in claims],
+        "linked_claims": claim_dates,
+        "deadline_warning": deadline_warning(session) if return_fields.get("auto_approve_at") else None,
+        "source": return_snapshot.source if return_snapshot else ("report" if return_history else None),
+        "read_only": bool(return_snapshot.read_only) if return_snapshot else True,
+    }
+    context = {
+        "return_id": return_snapshot.request_number if return_snapshot else None,
+        "return_request_number": return_snapshot.request_number if return_snapshot else None,
+        "return_status": (
+            return_fields.get("status_label") if return_snapshot else (
+                "Возврат зафиксирован в отчёте WB" if return_history else None
             )
-        elif return_history_state and return_history_state.status in {"success", "partial"}:
-            return_notice = (
-                "В сохранённых заявках и операциях возврата нет совпадения с этим заказом."
+        ),
+        "return_description": str(return_description) if return_description not in (None, "") else None,
+        "return_details": {key: return_fields.get(key) for key in (
+            "status_detail_label", "reason", "comment", "decision_label", "created_at", "updated_at",
+            "order_at", "buyout_at", "delivery_at", "size_name", "auto_approve_at",
+        )} if return_fields else {},
+        "return_claim_price": claim_price,
+        "return_claim_currency": claim_currency,
+        "return_claim_created_at": return_fields.get("created_at"),
+        "return_operations": return_operations,
+        "return_created_at": str(return_created_at) if return_created_at not in (None, "") else (
+            return_history.event_date.isoformat() if return_history and return_history.event_date else None
+        ),
+        "return_nm_id": str(return_nm_id) if return_nm_id not in (None, "") else (
+            return_history.nm_id if return_history else None
+        ),
+        "return_photos": [str(item) if not isinstance(item, dict) else item for item in return_photos[:20]],
+        "return_videos": [str(item) if not isinstance(item, dict) else item for item in return_videos[:20]],
+        "return_media_files": return_fields.get("media_files", []),
+        "return_action_reason": _return_detail(return_raw, ("actionReason", "action_reason")),
+        "return_reason_code": _return_detail(return_raw, ("userReasonID", "user_reason_id")),
+        "return_wb_comment": _return_detail(return_raw, ("wbComment", "wb_comment")),
+        "return_claim_type": _return_detail(return_raw, ("claimType",)),
+        "return_status_ex": _return_detail(return_raw, ("statusEx",)),
+        "return_updated_at": _return_detail(return_raw, ("dtUpdate", "dt_update")),
+        "return_order_date": _return_detail(return_raw, ("orderDt", "order_dt")),
+        "return_marketplace_order_id": _return_detail(return_raw, ("marketplaceOrderID",)),
+        "return_raw_price": _return_detail(return_raw, ("price",)),
+        "return_currency_code": _return_detail(return_raw, ("currencyCode", "currency_code")),
+        "return_actions": return_actions,
+        "return_is_actionable": bool(
+            return_snapshot and return_snapshot.source == "official" and not return_snapshot.read_only
+            and return_actions and not successful_action
+        ),
+        "return_notice": notice,
+        "return_source": (
+            "Внутренний архив кабинета" if return_snapshot and return_snapshot.source == "internal_archive" else
+            "Кабинет WB (только просмотр)" if return_snapshot and return_snapshot.source == "internal" else
+            "Заявки покупателей WB" if return_snapshot else (
+            "Отчёт продаж и возвратов WB" if return_history else None
             )
-        else:
-            return_notice = "За последние 14 дней заявка не найдена; исторический отчёт загружается в фоне."
-    else:
-        return_notice = "Заявки на возврат загружаются в фоне."
+        ),
+        "return_operation_id": return_history.sale_id if return_history else None,
+        "return_amount": history_price,
+        "return_currency": history_currency,
+        "return_source_status": return_state.status if return_state else "pending",
+        "return_history_source_status": return_history_state.status if return_history_state else "pending",
+        "return_synced_at": return_state.last_sync_at.isoformat() if return_state and return_state.last_sync_at else None,
+    }
+    source = return_snapshot or return_history
+    return _CaseReturns(summary, context, dates_by_kind, _aware(source.refreshed_at).isoformat() if source else None)
 
-    card = _json(product.card_json, {}) if product else {}
-    if not isinstance(card, dict) or (identifiers(card, ("nm_id", "nmID", "nmId")) - {article}):
-        card = {}
-    catalog_title = _real_title(card.get("title"))
-    chat_title = (_real_title(good.get("name")) or _real_title(chat.product)) if len(articles) < 2 else None
-    card = {**fallback_product(chat), **card, "title": catalog_title or chat_title,
-            "vendor_code": card.get("vendor_code") or chat.seller_article}
-    if article and not card.get("nm_id"):
-        card["nm_id"] = article
+
+def _fill_from_review(card, review, rid, article):
+    from .return_links import identifiers
+
     from_review = []
     review_order = {}
     if review and rid and review.rid == rid and article and str(review.nm_id) == article:
@@ -493,12 +552,10 @@ def case_card_payload(session: Session, chat: Chat, *, demo: bool = False, retur
             stamp = raw_review.get("lastOrderCreatedAt")
             review_order = {"status": status, "last_order_date": stamp if isinstance(stamp, str)
                             and not stamp.startswith("0001-") and _datetime(stamp) else None}
-    if len(articles) > 1:
-        card["title"] = card["nm_id"] = card["vendor_code"] = None
-    from .product_feedback_report import product_feedback_for
-    product_feedback = product_feedback_for(session, chat.account_id, article) if len(articles) == 1 else None
-    from .seller_product_details import seller_product_for
-    seller_product = seller_product_for(session, chat.account_id, article) if len(articles) == 1 else None
+    return from_review, review_order
+
+
+def _fill_from_seller(card, product_feedback, seller_product, article):
     from_seller = []
     if product_feedback:
         photo = product_feedback.get("main_photo")
@@ -531,6 +588,112 @@ def case_card_payload(session: Session, chat: Chat, *, demo: bool = False, retur
             dimensions[key] = value
             from_seller.append("dimensions." + key)
     card["dimensions"] = dimensions
+    return from_seller
+
+
+def _complete_order(session, chat, good, order, order_context, returns: _CaseReturns, sales_facts):
+    from .return_links import RID, identifiers
+
+    rid = order_context["rid"]
+    article = order_context["nm_id"]
+    dates_by_kind = returns.dates_by_kind
+    return_operations = returns.context["return_operations"]
+    date_sources = {}
+    if rid:
+        if not order_context["order_date"] and len(dates_by_kind["order_at"]) == 1:
+            order_context["order_date"] = next(iter(dates_by_kind["order_at"]))
+            date_sources["order_date"] = "claim"
+        events = []
+        if identifiers(good, RID) == {rid}:
+            events.append(good)
+        if order and order.source == "marketplace":
+            stored_order = review_raw(order.raw_json)
+            market = review_raw(stored_order.get("order"))
+            status_raw = review_raw(stored_order.get("status"))
+            if (order.order_id and identifiers(market, RID) == {rid}
+                    and str(market.get("id")) == order.order_id
+                    and not (identifiers(market, ("nmId", "nmID")) - {article})):
+                events.append(market)
+                if str(status_raw.get("id")) == order.order_id:
+                    events.append(status_raw)
+        for key, aliases in (("delivered_at", ("deliveredAt", "deliveredDate")),
+                             ("cancelled_at", ("cancelDate", "cancelledAt", "canceledAt")),
+                             ("returned_at", ("returnedAt", "returnDate"))):
+            values = {event.get(k) for event in events for k in aliases
+                      if isinstance(event.get(k), str) and not event[k].startswith("0001-") and _datetime(event[k])}
+            if len(values) == 1:
+                order_context[key] = values.pop()
+        if not order_context.get("delivered_at") and len(dates_by_kind["delivery_at"]) == 1:
+            order_context["delivery_from_claim"] = next(iter(dates_by_kind["delivery_at"]))
+        order_context["operation_dates"] = [item["date"] for item in return_operations if item["date"]]
+    if not order_context["order_date"] and sales_facts.get("order_date"):
+        order_context["order_date"] = sales_facts["order_date"]
+        date_sources["order_date"] = "sales_report"
+    if not order_context["order_date"] and rid:
+        review_date = saved_purchase_date(session, chat.account_id, rid)
+        if review_date:
+            order_context["order_date"] = review_date
+            date_sources["order_date"] = "review_response"
+    if not order_context["warehouse"] and sales_facts.get("warehouse"):
+        order_context["warehouse"] = sales_facts["warehouse"]
+        order_context["warehouse_source"] = "sales_report"
+    order_context["date_sources"] = date_sources
+
+
+def _case_warnings(session, chat, rid, product):
+    warnings: list[str] = []
+    if not rid:
+        warnings.append("WB не передал rid заказа в этом чате")
+    if product is None:
+        product_state = session.scalar(select(SyncState).where(SyncState.account_id == chat.account_id, SyncState.source == "products"))
+        warnings.append("Не удалось загрузить карточку товара" if product_state and product_state.status == "error" else "Карточка товара ещё загружается в фоне")
+    elif product.last_error:
+        warnings.append(product.last_error)
+    return warnings
+
+
+def case_card_payload(session: Session, chat: Chat, *, demo: bool = False, return_number: str | None = None) -> dict[str, Any]:
+    if demo or chat.is_demo:
+        return demo_case_card(chat)
+
+    good = _good_card(chat)
+    order, rid = _chat_order(session, chat, good)
+    from .return_links import identifiers
+
+    articles = identifiers(good, ("nmID", "nmId", "nm_id"))
+    if chat.article:
+        articles.add(chat.article)
+    article = next(iter(articles)) if len(articles) == 1 else None
+    article = article or (order.nm_id if order and len(articles) < 2 else None)
+    product = None
+    if article:
+        product = session.scalar(
+            select(ProductSnapshot).where(
+                ProductSnapshot.account_id == chat.account_id,
+                ProductSnapshot.nm_id == article,
+            )
+        )
+    article = article or (order.nm_id if order else None)
+    review, detail, candidates = _chat_review(session, chat.account_id, rid, article)
+    returns = _case_returns(session, chat, order, rid, article, return_number)
+
+    card = _json(product.card_json, {}) if product else {}
+    if not isinstance(card, dict) or (identifiers(card, ("nm_id", "nmID", "nmId")) - {article}):
+        card = {}
+    catalog_title = _real_title(card.get("title"))
+    chat_title = (_real_title(good.get("name")) or _real_title(chat.product)) if len(articles) < 2 else None
+    card = {**fallback_product(chat), **card, "title": catalog_title or chat_title,
+            "vendor_code": card.get("vendor_code") or chat.seller_article}
+    if article and not card.get("nm_id"):
+        card["nm_id"] = article
+    from_review, review_order = _fill_from_review(card, review, rid, article)
+    if len(articles) > 1:
+        card["title"] = card["nm_id"] = card["vendor_code"] = None
+    from .product_feedback_report import product_feedback_for
+    product_feedback = product_feedback_for(session, chat.account_id, article) if len(articles) == 1 else None
+    from .seller_product_details import seller_product_for
+    seller_product = seller_product_for(session, chat.account_id, article) if len(articles) == 1 else None
+    from_seller = _fill_from_seller(card, product_feedback, seller_product, article)
     from .sales_report import report_for_chat
     sales_report, sales_facts = report_for_chat(session, chat, order, rid, article)
     from_sales = []
@@ -573,55 +736,8 @@ def case_card_payload(session: Session, chat: Chat, *, demo: bool = False, retur
         "warehouse": order.warehouse if order else None,
         "office": order.office if order else None,
     }
-    date_sources = {}
-    if rid:
-        if not order_context["order_date"] and len(dates_by_kind["order_at"]) == 1:
-            order_context["order_date"] = next(iter(dates_by_kind["order_at"]))
-            date_sources["order_date"] = "claim"
-        from .return_links import RID
-        events = []
-        if identifiers(good, RID) == {rid}:
-            events.append(good)
-        if order and order.source == "marketplace":
-            stored_order = review_raw(order.raw_json)
-            market = review_raw(stored_order.get("order"))
-            status_raw = review_raw(stored_order.get("status"))
-            if (order.order_id and identifiers(market, RID) == {rid}
-                    and str(market.get("id")) == order.order_id
-                    and not (identifiers(market, ("nmId", "nmID")) - {article})):
-                events.append(market)
-                if str(status_raw.get("id")) == order.order_id:
-                    events.append(status_raw)
-        for key, aliases in (("delivered_at", ("deliveredAt", "deliveredDate")),
-                             ("cancelled_at", ("cancelDate", "cancelledAt", "canceledAt")),
-                             ("returned_at", ("returnedAt", "returnDate"))):
-            values = {event.get(k) for event in events for k in aliases
-                      if isinstance(event.get(k), str) and not event[k].startswith("0001-") and _datetime(event[k])}
-            if len(values) == 1:
-                order_context[key] = values.pop()
-        if not order_context.get("delivered_at") and len(dates_by_kind["delivery_at"]) == 1:
-            order_context["delivery_from_claim"] = next(iter(dates_by_kind["delivery_at"]))
-        order_context["operation_dates"] = [item["date"] for item in return_operations if item["date"]]
-    if not order_context["order_date"] and sales_facts.get("order_date"):
-        order_context["order_date"] = sales_facts["order_date"]
-        date_sources["order_date"] = "sales_report"
-    if not order_context["order_date"] and rid:
-        review_date = saved_purchase_date(session, chat.account_id, rid)
-        if review_date:
-            order_context["order_date"] = review_date
-            date_sources["order_date"] = "review_response"
-    if not order_context["warehouse"] and sales_facts.get("warehouse"):
-        order_context["warehouse"] = sales_facts["warehouse"]
-        order_context["warehouse_source"] = "sales_report"
-    order_context["date_sources"] = date_sources
-    warnings: list[str] = []
-    if not rid:
-        warnings.append("WB не передал rid заказа в этом чате")
-    if product is None:
-        product_state = session.scalar(select(SyncState).where(SyncState.account_id == chat.account_id, SyncState.source == "products"))
-        warnings.append("Не удалось загрузить карточку товара" if product_state and product_state.status == "error" else "Карточка товара ещё загружается в фоне")
-    elif product.last_error:
-        warnings.append(product.last_error)
+    _complete_order(session, chat, good, order, order_context, returns, sales_facts)
+    warnings = _case_warnings(session, chat, rid, product)
     review_payload = _review_payload(session, chat, rid, review, detail, candidates)
     return {
         "source": "cache" if product or order else "chat",
@@ -632,13 +748,7 @@ def case_card_payload(session: Session, chat: Chat, *, demo: bool = False, retur
         "seller_product": seller_product,
         "price": price,
         "review": review_payload,
-        "return": {
-            "linked_numbers": [claim.request_number for claim in claims],
-            "linked_claims": claim_dates,
-            "deadline_warning": deadline_warning(session) if return_fields.get("auto_approve_at") else None,
-            "source": return_snapshot.source if return_snapshot else ("report" if return_history else None),
-            "read_only": bool(return_snapshot.read_only) if return_snapshot else True,
-        },
+        "return": returns.summary,
         "order": {
             "sources": list(dict.fromkeys(["chat", order.source] if order else ["chat"])) + (["sales_report"] if sales_report else []),
             "field_freshness": {
@@ -664,60 +774,7 @@ def case_card_payload(session: Session, chat: Chat, *, demo: bool = False, retur
             },
         },
         "case_context": {
-            "return_id": return_snapshot.request_number if return_snapshot else None,
-            "return_request_number": return_snapshot.request_number if return_snapshot else None,
-            "return_status": (
-                return_fields.get("status_label") if return_snapshot else (
-                    "Возврат зафиксирован в отчёте WB" if return_history else None
-                )
-            ),
-            "return_description": str(return_description) if return_description not in (None, "") else None,
-            "return_details": {key: return_fields.get(key) for key in (
-                "status_detail_label", "reason", "comment", "decision_label", "created_at", "updated_at",
-                "order_at", "buyout_at", "delivery_at", "size_name", "auto_approve_at",
-            )} if return_fields else {},
-            "return_claim_price": claim_price,
-            "return_claim_currency": claim_currency,
-            "return_claim_created_at": return_fields.get("created_at"),
-            "return_operations": return_operations,
-            "return_created_at": str(return_created_at) if return_created_at not in (None, "") else (
-                return_history.event_date.isoformat() if return_history and return_history.event_date else None
-            ),
-            "return_nm_id": str(return_nm_id) if return_nm_id not in (None, "") else (
-                return_history.nm_id if return_history else None
-            ),
-            "return_photos": [str(item) if not isinstance(item, dict) else item for item in return_photos[:20]],
-            "return_videos": [str(item) if not isinstance(item, dict) else item for item in return_videos[:20]],
-            "return_media_files": return_fields.get("media_files", []),
-            "return_action_reason": _return_detail(return_raw, ("actionReason", "action_reason")),
-            "return_reason_code": _return_detail(return_raw, ("userReasonID", "user_reason_id")),
-            "return_wb_comment": _return_detail(return_raw, ("wbComment", "wb_comment")),
-            "return_claim_type": _return_detail(return_raw, ("claimType",)),
-            "return_status_ex": _return_detail(return_raw, ("statusEx",)),
-            "return_updated_at": _return_detail(return_raw, ("dtUpdate", "dt_update")),
-            "return_order_date": _return_detail(return_raw, ("orderDt", "order_dt")),
-            "return_marketplace_order_id": _return_detail(return_raw, ("marketplaceOrderID",)),
-            "return_raw_price": _return_detail(return_raw, ("price",)),
-            "return_currency_code": _return_detail(return_raw, ("currencyCode", "currency_code")),
-            "return_actions": return_actions,
-            "return_is_actionable": bool(
-                return_snapshot and return_snapshot.source == "official" and not return_snapshot.read_only
-                and return_actions and not successful_action
-            ),
-            "return_notice": return_notice,
-            "return_source": (
-                "Внутренний архив кабинета" if return_snapshot and return_snapshot.source == "internal_archive" else
-                "Кабинет WB (только просмотр)" if return_snapshot and return_snapshot.source == "internal" else
-                "Заявки покупателей WB" if return_snapshot else (
-                "Отчёт продаж и возвратов WB" if return_history else None
-                )
-            ),
-            "return_operation_id": return_history.sale_id if return_history else None,
-            "return_amount": history_price,
-            "return_currency": history_currency,
-            "return_source_status": return_state.status if return_state else "pending",
-            "return_history_source_status": return_history_state.status if return_history_state else "pending",
-            "return_synced_at": return_state.last_sync_at.isoformat() if return_state and return_state.last_sync_at else None,
+            **returns.context,
             "review_status": review_payload["status_label"],
             "review_rating": detail.get("rating"),
             "original_review": review_payload["first_saved_version"],
@@ -728,9 +785,7 @@ def case_card_payload(session: Session, chat: Chat, *, demo: bool = False, retur
             "product": _aware(product.refreshed_at).isoformat() if product else None,
             "order": _aware(order.refreshed_at).isoformat() if order else None,
             "review": _aware(review.updated_at).isoformat() if review else None,
-            "return": _aware(return_snapshot.refreshed_at).isoformat() if return_snapshot else (
-                _aware(return_history.refreshed_at).isoformat() if return_history else None
-            ),
+            "return": returns.refreshed_at,
         },
         "warnings": warnings,
         "diagnostics": {"cached": True, "network_requests": 0},
