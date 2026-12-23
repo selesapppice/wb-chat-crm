@@ -57,6 +57,13 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install -r requirements-dev.txt
-      - run: python -m pytest -q --tb=short tests/test_local_api_tokens.py tests/test_audit_regressions.py tests/test_case_write_quota.py tests/test_package_release.py
+      - run: >-
+          python -m pytest -q --tb=short
+          tests/test_local_api_tokens.py
+          tests/test_chat_draft_source.py
+          tests/test_cabinet_directory.py
+          tests/test_case_card_sources.py
+          tests/test_case_write_quota.py
+          tests/test_package_release.py
         env:
           CRM_PANEL_ROOT: ${{ runner.temp }}

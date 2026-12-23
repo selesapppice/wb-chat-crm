@@ -1,8 +1,9 @@
-"""Run the real chat card and history renderers on a fully intercepted origin."""
+"""Chat list dates and reconciliation of sent messages with WB history."""
+
 import os
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 def test_chat_dates_and_single_rendering_of_wb_echo():
@@ -34,7 +35,7 @@ def test_chat_dates_and_single_rendering_of_wb_echo():
             renderMessageHistory(chat);
             window.pair=[local, wb];
         }""")
-        assert page.locator(".chat-top time").inner_text() == "18.12.26 01:04"
+        expect(page.locator(".chat-top time")).to_have_text("18.12.26 01:04", use_inner_text=True)
         assert page.locator(".chat-side .unread").inner_text() == "3"
         assert page.locator("#filterCountUnread").inner_text() == "1"
         assert page.locator("#messages .bubble p").all_text_contents() == ["Проверим","Спасибо"]

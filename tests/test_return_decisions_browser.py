@@ -1,5 +1,5 @@
-"""Audit only: actual drawer/decision JS, synthetic local HTTP, no WB traffic."""
-import json
+"""A failed or delayed WB decision must stay attached to the original return."""
+
 import os
 import re
 from pathlib import Path
@@ -9,7 +9,7 @@ import pytest
 
 
 @pytest.mark.parametrize("decision", ["approve", "reject"])
-def test_drawer_decision_failures_and_late_receipts(tmp_path, decision):
+def test_drawer_decision_failures_and_late_receipts(decision):
     from playwright.sync_api import sync_playwright, expect
 
     app = Path(__file__).resolve().parents[1] / "app"
@@ -71,13 +71,12 @@ def test_drawer_decision_failures_and_late_receipts(tmp_path, decision):
                 document.querySelector('#orderDrawer').classList.remove('hidden');
                 document.querySelectorAll('[data-order-panel]').forEach(x => x.classList.toggle('hidden', x.dataset.orderPanel !== 'return'));
                 document.querySelectorAll('[data-order-tab]').forEach(x => { x.classList.toggle('active', x.dataset.orderTab === 'return'); x.setAttribute('aria-selected', String(x.dataset.orderTab === 'return')); });
-                const root = document.createElement('div'); root.id = 'auditDecision';
+                const root = document.createElement('div'); root.id = 'returnDecision';
                 document.querySelector('[data-order-panel="return"]').append(root);
-                window.auditMount = (id) => WbReturnDecision.mount(root, {accountId:'zhelezoglo', requestNumber:id});
-                window.auditRefresh = () => WbReturnDecision.reload(root);
+                window.mountReturn = (id) => WbReturnDecision.mount(root, {accountId:'zhelezoglo', requestNumber:id});
             }""")
             current["error"] = True
-            page.evaluate("auditMount('audit-old-return-1')")
+            page.evaluate("mountReturn('return-1')")
             expect(page.locator(".rd-status")).to_have_text("Тестовая сессия недоступна")
             expect(page.locator("[data-confirm-decision]")).to_have_count(0)
             current["error"] = False
@@ -92,37 +91,35 @@ def test_drawer_decision_failures_and_late_receipts(tmp_path, decision):
                     page.locator("[data-return-comment]").fill("Тестовый комментарий оператора")
 
             choose()
-            expect(page.locator(".rd-number")).to_contain_text("audit-old-return-1")
+            expect(page.locator(".rd-number")).to_contain_text("return-1")
             page.locator("[data-confirm-decision]").click()
             expect(page.locator(".rd-status")).to_contain_text("Тестовая ошибка WB")
             expect(page.locator("[data-confirm-decision]")).to_be_enabled()
             if decision == "reject":
                 expect(page.locator("[data-return-comment]")).to_have_value("Тестовый комментарий оператора")
-            page.screenshot(path=str(tmp_path / f"return-{decision}-502.png"), full_page=True)
-            assert "WB подтвердил решение" not in page.locator("#auditDecision").inner_text()
-            assert writes[0]["path"] == "/api/workspace/returns/zhelezoglo/audit-old-return-1/decision"
+            assert "WB подтвердил решение" not in page.locator("#returnDecision").inner_text()
+            assert writes[0]["path"] == "/api/workspace/returns/zhelezoglo/return-1/decision"
             assert writes[0]["body"]["decision"] == decision
-            assert writes[0]["body"]["confirmation"] == "audit-old-return-1"
+            assert writes[0]["body"]["confirmation"] == "return-1"
 
             current.update(post_error=False, hold=True)
             page.locator("[data-confirm-decision]").click()
             expect(page.locator("[data-confirm-decision]")).to_be_disabled()
-            page.evaluate("auditMount('audit-neighbor-return-2')")
+            page.evaluate("mountReturn('return-2')")
             expect(page.locator(".rd-approve")).to_be_enabled()
             assert len(held) == 1
             route, data = held.pop()
             route.fulfill(json=data)
             page.wait_for_timeout(200)
-            assert "WB подтвердил решение" not in page.locator("#auditDecision").inner_text()
+            assert "WB подтвердил решение" not in page.locator("#returnDecision").inner_text()
             choose()
-            expect(page.locator(".rd-number")).to_contain_text("audit-neighbor-return-2")
+            expect(page.locator(".rd-number")).to_contain_text("return-2")
             current["hold"] = False
             page.locator("[data-confirm-decision]").click()
             expect(page.locator(".rd-status")).to_have_text("WB подтвердил решение.")
             expect(page.locator("[data-confirm-decision]")).to_have_count(0)
-            assert writes[-1]["path"].endswith("/audit-neighbor-return-2/decision")
+            assert writes[-1]["path"].endswith("/return-2/decision")
             assert not page_errors and not unexpected
-            (tmp_path / "request-targets.json").write_text(json.dumps(writes, ensure_ascii=False, indent=2), encoding="utf-8")
         finally:
             context.close()
             browser.close()

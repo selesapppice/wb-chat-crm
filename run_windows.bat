@@ -18,7 +18,6 @@ if not exist .venv\.requirements-v0.5.0 (
   type nul > .venv\.requirements-v0.5.0
 )
 if not exist .env copy .env.example .env >nul
-echo Chats and order cards sync automatically for both configured accounts.
 python -c "from app.config import get_settings; print('Open http://127.0.0.1:' + str(get_settings().port))"
 python -m tools.run_local_crm
 pause

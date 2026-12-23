@@ -1,4 +1,4 @@
-"""Refresh one browser-observed public card, local pilot pilot only."""
+"""Refresh one public product card in the local pilot database using its observed URL."""
 import argparse
 import sqlite3
 from pathlib import Path

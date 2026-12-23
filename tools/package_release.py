@@ -31,7 +31,7 @@ FILES = DEPLOY_FILES | FIXTURES | {
     "adspower_bridge.py", "wb_crm_internal_capture.user.js",
     "app/public_product_sources.json", "app/static/dota-emotes.png", "app/static/elden-ring-bg.png",
     "app/backup_critical.py", "app/local_backup.py", "app/local_sleep.py",
-    "tools/README.md", "tools/package_release.py", "tools/probe_seller_order_position.py",
+    "deploy/README.md", "tools/package_release.py", "tools/probe_seller_order_position.py",
     "tools/sync_seller_feedback_fg.py", "tools/sync_order_sales.py", "tools/reconcile_sales_report.py",
     "tools/reconcile_saved_reports.py", "tools/sync_public_product.py", "tools/watch_seller_feedback_fg.py",
     "tools/run_local_crm.py", "tools/import_review_ai_suggestion.py",
@@ -125,7 +125,7 @@ def _check(name: str, data: bytes, secrets: set[bytes]) -> None:
 
 def main() -> None:
     files = _release_index()
-    required = FIXTURES | {"README.md", "app/main.py", "deploy/wb-crm-test.service.d/10-wb-api.conf.example"}
+    required = FIXTURES | {"README.md", "deploy/README.md", "app/main.py", "deploy/wb-crm-test.service.d/10-wb-api.conf.example"}
     missing = required - files.keys()
     if missing:
         raise RuntimeError("В индексе Git отсутствуют файлы релиза: " + ", ".join(sorted(missing)))

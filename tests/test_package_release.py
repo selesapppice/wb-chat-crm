@@ -25,7 +25,7 @@ SAFE = {
     "tests/workspace_browser_fixture.py": "# browser",
     "tests/test_example.py": "# test",
     "tests/test_example.cjs": "// test",
-    "tools/README.md": "# Build",
+    "deploy/README.md": "# Deployment",
     "tools/package_release.py": "# release",
     "tools/sync_public_product.py": "# refresh",
 }

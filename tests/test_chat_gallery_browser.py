@@ -1,4 +1,5 @@
-"""Isolated browser coverage for inline WB albums and Moscow midnight."""
+"""Chat photo albums and date boundaries in Moscow time."""
+
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright

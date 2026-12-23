@@ -1,4 +1,4 @@
-"""Read only the already open pilot claims page; output no buyer content."""
+"""Inspect order requests from an open Seller chat and save a local screenshot."""
 import asyncio,json
 from urllib.parse import urlsplit
 from sqlalchemy import create_engine
