@@ -1,7 +1,4 @@
-# WB Chat CRM
-
-Чаты, вопросы, отзывы и возвраты Wildberries. FastAPI, SQLite, JavaScript.
-
+# WB Chat CR
 ## Локальный запуск
 
 Нужен Python 3.13. На Windows из корня проекта запустите `.\run_windows.bat`. Скрипт создаст `.venv`, установит зависимости и скопирует [образец настроек](.env.example), если нет `.env`.
