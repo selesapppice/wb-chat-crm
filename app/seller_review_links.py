@@ -180,6 +180,38 @@ def _attach_links(db, account_id, supplier_id, links, *, missing_only=False):
     return stats
 
 
+async def fill_chat_statuses(sessions, settings, registered, rids=None):
+    """Fill empty chat badges from confirmed order links, including orders imported later."""
+    from .account_registry import reserve_registry_write
+    from .case_services import _update_linked_chat_status
+    from .models import Chat, OrderSnapshot
+    from .product_result_sync import profile
+
+    key, expected = registered
+    missing = select(OrderSnapshot.rid).join(Chat, Chat.id == OrderSnapshot.chat_id).where(
+        OrderSnapshot.account_id == key, Chat.account_id == key, Chat.is_demo.is_(False),
+        Chat.review_status.is_(None), OrderSnapshot.rid != "")
+    reviews = select(ReviewSnapshot).where(
+        ReviewSnapshot.account_id == key, ReviewSnapshot.rid.in_(missing),
+        ReviewSnapshot.status_explicit.is_(True), ReviewSnapshot.status.is_not(None))
+    with sessions() as db:
+        pending = set(db.scalars(reviews.with_only_columns(ReviewSnapshot.rid)))
+    if rids is not None:
+        pending.intersection_update(rids)
+    rids = sorted(pending)
+    changed = 0
+    for start in range(0, len(rids), 100):
+        with sessions() as db:
+            reserve_registry_write(db)
+            if not expected or profile(db, settings, key, feedback_reader=True) != expected:
+                raise ValueError("seller_profile_changed")
+            for row in db.scalars(reviews.where(ReviewSnapshot.rid.in_(rids[start:start + 100]))):
+                changed += _update_linked_chat_status(db, row)
+            db.commit()
+        await asyncio.sleep(0)
+    return changed
+
+
 async def save_registered_links(sessions, settings, registered, claims):
     """After both F/G lists complete, recheck the original browser binding under each write lock."""
     from .account_registry import reserve_registry_write
@@ -197,6 +229,9 @@ async def save_registered_links(sessions, settings, registered, claims):
             totals.update(_attach_links(db, account_id, expected[2], batch, missing_only=True))
             db.commit()
         await asyncio.sleep(0)
+    if totals["added"]:
+        totals["chat_statuses"] = await fill_chat_statuses(
+            sessions, settings, registered, (claims[fid][1] for fid in keys))
     return totals
 
 

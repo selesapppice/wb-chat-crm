@@ -385,13 +385,15 @@ class WBCaseClient:
                                  date_from: int | None = None, date_to: int | None = None) -> list[dict]:
         return await self._communication_page("questions", answered, take, skip, date_from, date_to)
 
-    async def list_archived_feedback_page(self, *, take: int, skip: int) -> list[dict]:
+    async def list_archived_feedback_page(self, *, take: int, skip: int, order: str = "dateDesc") -> list[dict]:
         """The archive has no answered/date filters; do not reuse list lanes."""
-        if type(take) is not int or not 1 <= take <= 5000 or type(skip) is not int or skip < 0:
+        from .feedback_archive import ARCHIVE_WINDOW
+        if (type(take) is not int or not 1 <= take <= 5000 or type(skip) is not int or skip < 0
+                or skip + take > ARCHIVE_WINDOW or order not in ("dateAsc", "dateDesc")):
             raise ValueError("Invalid archived feedback page bounds")
         payload = await self._request(
             "GET", f"{self.feedbacks_base_url}/api/v1/feedbacks/archive", "Архив отзывов",
-            retry=False, params={"take": take, "skip": skip, "order": "dateDesc"},
+            retry=False, params={"take": take, "skip": skip, "order": order},
         )
         rows = communication_page_items(payload, "feedbacks")
         if len(rows) > take:

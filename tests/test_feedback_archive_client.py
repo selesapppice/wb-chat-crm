@@ -28,3 +28,20 @@ def test_invalid_page_is_not_accepted(rows,monkeypatch):
     async def request(*args,**kwargs): return {"data":{"feedbacks":rows},"error":False}
     monkeypatch.setattr(client,"_request",request)
     with pytest.raises(WBAPIError): asyncio.run(client.list_archived_feedback_page(take=2,skip=0))
+
+
+def test_oldest_first_archive_page_and_invalid_requests(monkeypatch):
+    client = WBCaseClient("fake", "https://feedbacks-api.wildberries.ru", "unused")
+    calls = []
+
+    async def request(method, url, label, **kwargs):
+        calls.append(kwargs["params"])
+        return {"data": {"feedbacks": []}, "error": False}
+
+    monkeypatch.setattr(client, "_request", request)
+    asyncio.run(client.list_archived_feedback_page(take=500, skip=0, order="dateAsc"))
+    with pytest.raises(ValueError):
+        asyncio.run(client.list_archived_feedback_page(take=500, skip=199600))
+    with pytest.raises(ValueError):
+        asyncio.run(client.list_archived_feedback_page(take=500, skip=0, order="other"))
+    assert calls == [{"take": 500, "skip": 0, "order": "dateAsc"}]

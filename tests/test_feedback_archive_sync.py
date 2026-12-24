@@ -106,3 +106,61 @@ def test_worker_shared_pause_and_basic_slot(db, monkeypatch, blocked):
     else:
         assert result['traversed'] and db.get(CommunicationListSlot,'a').last_source=='feedback_archive'
         assert communication_quota.list_wait(db,'a','feedbacks','fake')
+
+
+def test_large_archive_meets_saved_boundary_after_resume(db, monkeypatch):
+    from app import feedback_archive
+    monkeypatch.setattr(feedback_archive, "ARCHIVE_WINDOW", 6)
+    now = utcnow()
+    ids = list("abcdefghi")
+    calls = []
+
+    async def fetch(take, skip, order="dateDesc"):
+        calls.append((order, skip))
+        assert skip + take <= 6
+        ordered = ids if order == "dateDesc" else ids[::-1]
+        return rows(*ordered[skip:skip+take])
+
+    for turn in range(4):
+        result = asyncio.run(sync_archive_page(db, "a", fetch, take=3, now=now+timedelta(minutes=6*turn)))
+        assert result["traversed"] == (turn == 3)
+        if turn == 1:
+            ids.insert(0, "new")
+
+    assert calls == [("dateDesc", 0), ("dateDesc", 2), ("dateAsc", 0), ("dateAsc", 2)]
+    assert set(db.scalars(select(ReviewSnapshot.feedback_id))) == set("abcdefghi")
+    assert result["records"] == 1
+    assert "until" not in read_cursor(db.scalar(select(SyncState)).cursor)
+
+
+def test_archive_retries_old_checkpoint_in_ascending_order(db):
+    import json
+    from app.feedback_archive import _digest
+    now = utcnow()
+    checkpoint = {**read_cursor(None), "offset": 199600, "edge": _digest("saved")}
+    db.add(SyncState(account_id="a", source="feedback_archive", status="error",
+                     last_sync_at=now-timedelta(hours=4), last_error="WBCaseHTTPError HTTP 400",
+                     cursor=json.dumps(checkpoint)))
+    db.commit()
+
+    async def fetch(**params):
+        assert params == {"take": 500, "skip": 0, "order": "dateAsc"}
+        return rows("old", "saved", "already-seen")
+
+    result = asyncio.run(sync_archive_page(db, "a", fetch, take=500, now=now))
+    assert result["traversed"]
+    assert list(db.scalars(select(ReviewSnapshot.feedback_id))) == ["old"]
+
+
+def test_archive_never_reports_uncovered_gap_as_complete(db, monkeypatch):
+    from app import feedback_archive
+    monkeypatch.setattr(feedback_archive, "ARCHIVE_WINDOW", 3)
+    now = utcnow()
+
+    async def fetch(take, skip, order="dateDesc"):
+        return rows(*("abc" if order == "dateDesc" else "ihg"))
+
+    result = asyncio.run(sync_archive_page(db, "a", fetch, take=3, page_budget=4, now=now))
+    state = db.scalar(select(SyncState))
+    assert result["partial"] and state.status == "error"
+    assert not read_cursor(state.cursor)["done"]

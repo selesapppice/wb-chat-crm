@@ -403,3 +403,30 @@ def test_scheduled_seller_reads_coexist_only_with_chat_writes(db, registered):
     db.add(CabinetWritePermission(account_id=REGISTERED, kind="review", enabled=True))
     db.commit()
     assert not eligible()
+
+
+@pytest.mark.parametrize("condition", ["confirmed", "unknown", "conflict", "multiple", "already-set"])
+def test_seller_link_and_status_recovery(db, registered, condition):
+    from app.product_result_sync import reconcile_chat_statuses
+    review = db.query(ReviewSnapshot).filter_by(account_id=REGISTERED).one()
+    review.status = "Виден"
+    review.status_explicit = condition != "unknown"
+    if condition == "conflict":
+        db.get(Chat, 2).article = "other"
+    if condition == "multiple":
+        db.add(ReviewSnapshot(account_id=REGISTERED, feedback_id="another", rid="order-1", nm_id="123"))
+    if condition == "already-set":
+        db.get(Chat, 2).review_status = "Сохранён"
+    db.commit()
+
+    assert run_article(registered, Pages([article_page(), article_page()]))
+    expected = {"confirmed": "Виден", "already-set": "Сохранён"}.get(condition)
+    db.expire_all()
+    assert db.get(Chat, 2).review_status == expected
+    if condition == "confirmed":
+        db.get(Chat, 2).review_status = None
+        db.commit()
+    asyncio.run(reconcile_chat_statuses(registered.SessionLocal, registered.get_settings()))
+    db.expire_all()
+    assert db.get(Chat, 2).review_status == expected
+    assert db.get(Chat, 1).review_status is None

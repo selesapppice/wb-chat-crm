@@ -265,8 +265,26 @@ async def refresh_covers(sessions, settings, delivery):
         await asyncio.sleep(3600)
 
 
+async def reconcile_chat_statuses(sessions, settings):
+    from .seller_review_links import fill_chat_statuses
+    try:
+        accounts = paired_accounts(sessions, settings, feedback_reader=True)
+    except Exception as exc:
+        log.warning("Chat review accounts %s", type(exc).__name__)
+        return
+    for key in accounts:
+        try:
+            with sessions() as db:
+                expected = profile(db, settings, key, feedback_reader=True)
+            if expected:
+                await fill_chat_statuses(sessions, settings, (key, expected))
+        except Exception as exc:
+            log.warning("Chat review status sync %s", type(exc).__name__)
+        await asyncio.sleep(0)
+
+
 async def refresh_loop(sessions, settings, delivery=None):
     """One reader per source. Only attach to active AdsPower profiles, never start or stop one."""
     await asyncio.sleep(12)
     await asyncio.gather(_cycle(sessions, settings, seller=True), _cycle(sessions, settings, seller=False),
-                         refresh_covers(sessions, settings, delivery))
+                         refresh_covers(sessions, settings, delivery), reconcile_chat_statuses(sessions, settings))

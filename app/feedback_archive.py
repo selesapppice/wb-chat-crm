@@ -10,6 +10,9 @@ from .account_registry import is_enabled_account
 from .models import SyncState, utcnow
 
 SOURCE = "feedback_archive"
+# WB rejects a page that crosses the archive window. The endpoint supports
+# both sort orders, but no date range.
+ARCHIVE_WINDOW = 200_000
 
 
 def _digest(value):
@@ -22,9 +25,10 @@ def read_cursor(value):
     data = json.loads(value)
     if (not isinstance(data, dict) or type(data.get("offset")) is not int or data["offset"] < 0
             or type(data.get("done")) is not bool
+            or ("until" in data and not data["until"])
             or any(not isinstance(data.get(key), str) or (data[key] and
                 (len(data[key]) != 64 or any(c not in "0123456789abcdef" for c in data[key])))
-                for key in ("edge", "signature"))):
+                for key in (("edge", "signature", "until") if "until" in data else ("edge", "signature")))):
         raise ValueError("Invalid archive cursor")
     return data
 
@@ -51,7 +55,16 @@ def _archive_page(progress, rows, take):
             return None
         start = index + 1
     done = len(rows) < take
+    if "until" in progress:
+        # The saved ID is the last review seen in descending order. Ignore
+        # everything beyond it, even when newer reviews shifted the offsets.
+        for index in range(start, len(ids)):
+            if _digest(ids[index]) == progress["until"]:
+                rows = rows[:index]
+                done = True
+                break
     return rows[start:], {
+        **({"until": progress["until"]} if not done and "until" in progress else {}),
         "offset": progress["offset"] + max(0, len(rows) - 1),
         "edge": "" if done else _digest(ids[-1]),
         "signature": signature,
@@ -107,8 +120,16 @@ async def sync_archive_page(db, account_id, fetch, *, now=None, take=100, page_b
         if progress["done"]:
             progress = read_cursor(None)
         for turn in range(page_budget):
-            rows = await fetch(take=take, skip=progress["offset"])
-            page = _archive_page(progress, rows, take)
+            if progress["offset"] + take > ARCHIVE_WINDOW and "until" not in progress:
+                if not progress["edge"]:
+                    raise ValueError("Missing archive boundary")
+                progress = {**read_cursor(None), "until": progress["edge"]}
+            size = min(take, ARCHIVE_WINDOW - progress["offset"])
+            if size < 2:
+                raise ValueError("Archive ranges did not meet")
+            options = {"order": "dateAsc"} if "until" in progress else {}
+            rows = await fetch(take=size, skip=progress["offset"], **options)
+            page = _archive_page(progress, rows, size)
             state = own_checkpoint()
             if state is None:
                 return {"changed": changed, "partial": True, "skipped": True, "records": records}
