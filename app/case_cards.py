@@ -107,9 +107,8 @@ def _chat_review(session: Session, account_id: str, rid: str | None, article=Non
     candidates = session.scalars(select(ReviewSnapshot).where(
         ReviewSnapshot.account_id == account_id, ReviewSnapshot.rid == rid,
     ).order_by(ReviewSnapshot.updated_at.desc(), ReviewSnapshot.id.desc())).all()
-    details = review_details(session, candidates)
-    candidates = [row for row in candidates if details[row.id]["rid"] == rid
-                  and (not article or not row.nm_id or str(article) == row.nm_id)]
+    details = review_details(session, candidates, chat_order=(rid, article))
+    candidates = [row for row in candidates if row.id in details]
     if not candidates:
         return None, {}, []
     selected = candidates[0]
@@ -119,15 +118,6 @@ def _chat_review(session: Session, account_id: str, rid: str | None, article=Non
         pair = {detail["first_version"].get("source_feedback_id"), detail["current_version"].get("source_feedback_id")}
         if set(ids) != pair:
             return None, {}, ids
-        # The media URL includes the owning review. Do not reassign a parent's file to its child.
-        files, seen = [], set()
-        for member in sorted(candidates, key=lambda item: item.feedback_id != detail["first_version"].get("source_feedback_id")):
-            for media in details[member.id].get("media_files", []):
-                key = media.get("original_url") or media.get("url")
-                if key and key not in seen:
-                    files.append(media)
-                    seen.add(key)
-        detail = {**detail, "media_files": files}
     return selected, detail, []
 
 

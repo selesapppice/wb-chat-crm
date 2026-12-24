@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from .chat_uploads import ChatUpload
 from .wb_rate_limits import acquire_wb_slot, defer_wb_slot, wb_retry_seconds, wb_quota_tier
 
 
@@ -238,14 +239,16 @@ class WBChatClient:
         rows = _read_rows(result, envelopes, events=True)
         return EventPage(rows, _next_cursor(envelopes))
 
-    async def send_message(self, reply_sign: str, message: str) -> dict[str, Any]:
+    async def send_message(self, reply_sign: str, message: str, files: list[ChatUpload] | None = None) -> dict[str, Any]:
         if not reply_sign:
             raise WBAPIError("У чата нет актуального replySign; сначала обновите список чатов")
-        return await self._request(
-            "POST",
-            "/api/v1/seller/message",
-            data={"replySign": reply_sign, "message": message},
-        )
+        data = {"replySign": reply_sign}
+        if message:
+            data["message"] = message
+        if files:
+            parts = [("file", (f.name, f.data, f.mime)) for f in files]
+            return await self._request("POST", "/api/v1/seller/message", data=data, files=parts)
+        return await self._request("POST", "/api/v1/seller/message", data=data)
 
     async def refresh_reply_sign(self, wb_chat_id: str) -> str:
         """Treat the refreshed WB replySign as an opaque value."""

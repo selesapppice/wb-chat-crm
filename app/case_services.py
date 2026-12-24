@@ -868,9 +868,9 @@ async def sync_return_history_cache(
 def _update_linked_chat_status(session, review):
     """A stale order-to-chat pointer must not copy another buyer's review status."""
     from .return_links import order_chat_agrees
-    from .review_details import _rid_values
+    from .review_details import matches_review_order
 
-    if not review.rid or _rid_values(review, review_raw(review.raw_json)) != {review.rid}:
+    if not review.rid:
         return False
     order = session.scalar(select(OrderSnapshot).where(
         OrderSnapshot.account_id == review.account_id, OrderSnapshot.rid == review.rid,
@@ -879,6 +879,7 @@ def _update_linked_chat_status(session, review):
         return False
     chat = session.get(Chat, order.chat_id)
     if (not chat or chat.is_demo or not order_chat_agrees(chat, order, review.rid, review.nm_id)
+            or not matches_review_order(review, review_raw(review.raw_json), review.rid, chat.article or order.nm_id)
             or chat.review_status == review.status):
         return False
     other = session.scalar(select(ReviewSnapshot.id).where(
@@ -892,7 +893,10 @@ def _update_linked_chat_status(session, review):
 
 
 def _review_fields(raw: dict[str, Any]) -> dict[str, Any] | None:
-    feedback_id = pick_nested(raw, ("feedbackID", "feedbackId", "feedback_id", "id"))
+    from .return_links import RID
+
+    # IDs from an answer, attachment or another nested item do not identify this review.
+    feedback_id = _pick(raw, "feedbackID", "feedbackId", "feedback_id", "id")
     if feedback_id in (None, ""):
         return None
     product = raw.get("productDetails") if isinstance(raw.get("productDetails"), dict) else {}
@@ -902,8 +906,8 @@ def _review_fields(raw: dict[str, Any]) -> dict[str, Any] | None:
     original_text = pick_nested(raw, ("originalReviewText", "initialReviewText", "originalFeedbackText"))
     original_pros = pick_nested(raw, ("originalPros", "initialPros"))
     original_cons = pick_nested(raw, ("originalCons", "initialCons"))
-    rid = pick_nested(raw, ("srid", "rid", "rId"))
-    nm_id = _pick(product, "nmId", "nmID", default=pick_nested(raw, ("nmId", "nmID")))
+    rid = _pick(raw, *RID, default=review_raw(raw.get("feedbackInfo")).get("rid"))
+    nm_id = _pick(product, "nmId", "nmID", default=_pick(raw, "nmId", "nmID"))
     status = review_status_details(raw, source="official")
     created_at = _datetime(_pick(raw, "createdDate", "createdAt", "date"))
     return {

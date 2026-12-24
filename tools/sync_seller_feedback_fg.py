@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import argparse
+from types import SimpleNamespace
 from datetime import datetime, time, timedelta, timezone
 from urllib.parse import urlencode, urlsplit
 
@@ -19,12 +20,21 @@ from app.models import CabinetRegistration, InternalWbAccountBinding, SellerFeed
 from app.seller_feedback_fg import SellerFeedbackFG
 from app.seller_feedback_repository import upsert_fg_snapshot
 from app.seller_feedback_scope import eligible_fg_articles
+from app.seller_review_links import collect_article_links, save_registered_links
 from sqlalchemy import select
 
 SELLER_HOME = "https://seller.wildberries.ru/"
 TOKEN_URL = "https://seller.wildberries.ru/ns/suppliers-auth/suppliers-portal-core/auth/token"
 FEEDBACK_URL = "https://seller-reviews.wildberries.ru/ns/fa-seller-api/reviews-ext-seller-portal/api/v2/feedbacks"
 MOSCOW = timezone(timedelta(hours=3))
+
+
+async def verify_seller_context(context, expected_sid):
+    # A running profile may have closed its Seller tab. Check the same origin
+    # before opening the temporary tab, then verify the loaded page separately.
+    seller = next((tab for tab in context.pages if tab.url.startswith(SELLER_HOME)), None)
+    if await _supplier_id(context, seller or SimpleNamespace(url=SELLER_HOME)) != expected_sid:
+        raise ValueError("seller_sid_mismatch")
 
 
 def require_confirmed_scheduled_profile(db, cabinet):
@@ -44,12 +54,13 @@ async def collect_article(context, headers: dict[str, str], nm_id: str, end_ms: 
     if registered is not None and check_seller is None:
         raise ValueError("seller_verification_required")
     counter = SellerFeedbackFG(nm_id)
+    claims = {}
     for answered in (False, True):
         cursor = ""
         seen_cursors: set[str] = set()
         for page_index in range(1000):
-            if check_seller is not None:
-                await check_seller()
+            if check_seller is not None and await check_seller() is False:
+                raise ValueError("seller_session_changed")
             params = {"cursor": cursor, "dateFrom": "1514754000000", "dateTo": str(end_ms),
                       "isAnswered": str(answered).lower(), "limit": "100", "searchText": nm_id,
                       "sortOrder": "dateDesc"}
@@ -63,7 +74,10 @@ async def collect_article(context, headers: dict[str, str], nm_id: str, end_ms: 
                 print("feedback_error", nm_id, answered, response.status)
                 return False
             try:
-                cursor = counter.add_page(await response.json(), answered=answered)
+                payload = await response.json()
+                cursor = counter.add_page(payload, answered=answered)
+                if registered is not None:
+                    collect_article_links(payload, nm_id, claims)
             except (ValueError, TypeError):
                 print("feedback_response_invalid", nm_id, answered)
                 return False
@@ -82,8 +96,8 @@ async def collect_article(context, headers: dict[str, str], nm_id: str, end_ms: 
     if not result.complete:
         print("incomplete", nm_id)
         return False
-    if check_seller is not None:
-        await check_seller()
+    if check_seller is not None and await check_seller() is False:
+        raise ValueError("seller_session_changed")
     with SessionLocal() as db:
         target = "zhelezoglo"
         if registered is not None:
@@ -91,13 +105,21 @@ async def collect_article(context, headers: dict[str, str], nm_id: str, end_ms: 
             from app.product_result_sync import profile
             reserve_registry_write(db)
             target, expected = registered
-            if not expected or profile(db, get_settings(), target) != expected:
+            if not expected or profile(db, get_settings(), target, feedback_reader=True) != expected:
                 raise ValueError("seller_profile_changed")
         upsert_fg_snapshot(db, target, nm_id, result.total_count,
                            result.counted_count, datetime.now(timezone.utc), result.pages, True,
                            counted_stars=[result.stars[score] for score in range(1, 6)])
         db.commit()
     print("fg_saved", nm_id, result.total_count, result.counted_count, "pages", result.pages)
+    if registered is not None and claims:
+        # A failed local link update cannot invalidate a complete F/G observation.
+        try:
+            totals = await save_registered_links(SessionLocal, get_settings(), registered, claims)
+        except Exception as exc:
+            print("fg_review_links_failed", type(exc).__name__)
+        else:
+            print("fg_review_links", dict(totals))
     return True
 
 
@@ -122,12 +144,11 @@ async def main(nm_id: str = "1110344476", all_saved: bool = False, force: bool =
     registered = None
     if registered_id is not None:
         from app.product_result_sync import profile, articles as pending_articles
-        from types import SimpleNamespace
         if (not scheduled or any((review_links, product_report, product_details, product_metrics, return_archive, force, all_saved))
                 or settings.adspower_api_url.rstrip("/") != "http://127.0.0.1:50325" or not 1 <= limit <= 100):
             raise ValueError("registered_read_only_required")
         with SessionLocal() as db:
-            scope = profile(db, settings, registered_id)
+            scope = profile(db, settings, registered_id, feedback_reader=True)
             if not scope:
                 raise ValueError("unconfirmed_profile")
             selected = pending_articles(db, registered_id, pending=True)[:limit]
@@ -153,9 +174,7 @@ async def main(nm_id: str = "1110344476", all_saved: bool = False, force: bool =
                 raise ValueError("ambiguous_browser_context")
             context = browser.contexts[0]
             if registered:
-                seller = next((tab for tab in context.pages if tab.url.startswith(SELLER_HOME)), None)
-                if seller is None or await _supplier_id(context, seller) != scope[2]:
-                    raise ValueError("seller_sid_mismatch")
+                await verify_seller_context(context, scope[2])
             credentials: dict[str, str] = {}
             async def capture(request):
                 if request.url.startswith("https://seller.wildberries.ru/"):
@@ -183,7 +202,7 @@ async def main(nm_id: str = "1110344476", all_saved: bool = False, force: bool =
                     if not page.url.startswith(SELLER_HOME) or await _supplier_id(context, page) != supplier_id:
                         raise ValueError("seller_session_changed")
                     with SessionLocal() as verify_db:
-                        if profile(verify_db, settings, registered_id) != scope:
+                        if profile(verify_db, settings, registered_id, feedback_reader=True) != scope:
                             raise ValueError("seller_profile_changed")
                 with SessionLocal() as db:
                     bound = db.scalar(select(InternalWbAccountBinding).where(

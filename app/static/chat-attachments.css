@@ -1,0 +1,61 @@
+#conversationContent .composer-box {position:relative}
+#conversationContent .composer-box [hidden] {display:none}
+#conversationContent .composer-box > div:has(#attachButton:not([hidden])) {padding-left:6px}
+#conversationContent .composer-box :is(#attachButton:not([hidden]), #attachmentMenu button, #attachmentTray button) {
+  display:inline-flex; align-items:center; justify-content:center;
+  color:var(--muted); background:transparent; padding:0; border:0;
+}
+#conversationContent #attachButton {width:34px; flex:none}
+#conversationContent #attachButton svg {width:21px; height:21px}
+#conversationContent .composer-box #attachButton[aria-expanded="true"] {
+  color:var(--primary-dark); background:var(--violet-soft);
+}
+#attachmentMenu {
+  position:absolute; bottom:48px; left:6px; z-index:5; width:min(240px,calc(100% - 12px));
+  background:var(--surface); border:1px solid var(--line); border-radius:14px;
+  padding:5px; box-shadow:var(--shadow);
+}
+#conversationContent .composer-box #attachmentMenu button {
+  width:100%; height:40px; padding:0 10px; gap:9px; justify-content:flex-start;
+  color:var(--text); font-weight:600; font-size:14px;
+}
+#attachmentMenu svg {color:var(--primary)}
+#attachmentMenu small {font-size:12px; color:var(--muted); margin-left:auto; font-weight:400}
+#attachmentMenu > small {display:block; padding:6px 10px; border-top:1px solid var(--line); line-height:1.45}
+
+#attachmentTray {min-width:0; border-bottom:1px solid var(--line)}
+#attachmentTray header {display:flex; align-items:center; justify-content:space-between; padding:3px 6px 2px 12px}
+#attachmentTray #attachmentSummary {font-size:12px; color:var(--muted)}
+#conversationContent .composer-box #clearAttachments {
+  flex:none; height:30px; padding:0 7px; color:var(--primary-dark); font-size:12px; font-weight:600;
+}
+#attachmentList {
+  display:flex; gap:7px; margin:0; padding:0 10px 8px; list-style:none;
+  overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:thin;
+}
+#attachmentList li {
+  display:grid; grid-template-columns:42px minmax(0,1fr) 30px; grid-template-rows:1fr 1fr;
+  align-items:center; column-gap:7px; flex:0 0 min(210px,95%); min-width:0;
+  padding:5px; border:1px solid var(--line); border-radius:12px; background:var(--soft);
+}
+#attachmentList :is(img,b) {
+  grid-row:1/3; width:42px; height:42px; border-radius:8px; object-fit:cover;
+  display:grid; place-items:center; font-size:12px; color:var(--primary-dark); background:var(--violet-soft);
+}
+#attachmentList bdi {white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13px; font-weight:600}
+#attachmentList small {grid-column:2; color:var(--muted); font-size:12px}
+#conversationContent #attachmentList .attachment-remove {
+  grid-area:1/3/3/4; width:30px; height:30px; font-size:20px; font-weight:400;
+}
+#attachmentError {margin:0; color:var(--text); font-size:13px; line-height:1.4}
+#attachmentError:not(:empty) {padding:8px 12px; border-bottom:1px solid var(--line); background:var(--violet-soft); border-radius:12px}
+.composer-box.attachment-drop::after {
+  content:"Отпустите, чтобы прикрепить файлы";
+  position:absolute; inset:0; z-index:6; pointer-events:none; display:grid; place-items:center;
+  padding:8px; border:2px dashed var(--primary); border-radius:inherit; text-align:center;
+  background:var(--violet-soft); color:var(--primary-dark); font-weight:600;
+}
+@media (max-width:760px), (max-height:520px) {
+  #attachmentMenu {position:static; width:100%; box-shadow:none; border:none; border-bottom:1px solid var(--line)}
+  #conversationContent #draftState {flex-basis:60px}
+}

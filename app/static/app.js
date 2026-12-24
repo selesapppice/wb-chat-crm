@@ -105,7 +105,7 @@ const $$ = (selector) => [...document.querySelectorAll(selector)];
 async function api(path, options = {}) {
   const response = await fetch(path, {
     ...options,
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+    headers: typeof FormData !== "undefined" && options.body instanceof FormData ? options.headers : { "Content-Type": "application/json", ...(options.headers || {}) },
   });
   let payload = {};
   try { payload = await response.json(); } catch (_) { /* пустой ответ */ }
@@ -1869,6 +1869,7 @@ function renderChats(resetScroll = false, scrollOnly = false) {
 }
 
 function clearConversation() {
+  window.WbChatAttachments?.setChat(null, false);
   $(".chat-grid").classList.remove("mobile-chat-open");
   window.ChatTiming?.reset();
   state.chatRequestId += 1;
@@ -1951,10 +1952,16 @@ function renderDrawerReviewAnswer(review) {
   }
 }
 
+function currentReviewRating(review, context) {
+  const version = review?.version_details?.current_version;
+  if (version?.source_feedback_id) return version.rating;
+  return version?.rating ?? context.review_rating;
+}
+
 function renderCaseReviewVersions(root, review, context, accountId) {
   const versions = review.version_details || {};
   const first = versions.first_version || {};
-  const current = {...versions.current_version, rating: versions.current_version?.rating ?? context.review_rating};
+  const current = {...versions.current_version, rating: currentReviewRating(review, context)};
   const ambiguous = Boolean(review.candidate_feedback_ids?.length);
   const linked = Boolean(first.source_feedback_id && current.source_feedback_id &&
     first.source_feedback_id !== current.source_feedback_id);
@@ -2111,7 +2118,7 @@ function renderHeaderContext(chat) {
   }
 
   if (review.feedback_id) {
-    const rating = claim.review_rating;
+    const rating = currentReviewRating(review, claim);
     const stars = Number.isInteger(rating) && rating >= 1 && rating <= 5 ? `${rating} из 5 ★` : "Оценка не передана";
     const supplement = review.feedback_role === "supplement" ? "Дополнение WB"
       : review.feedback_role === "original" ? "Есть дополнение WB" : "Дополнение не подтверждено";
@@ -2144,7 +2151,8 @@ function renderCaseSummary(chat) {
   $("#caseSummaryReturn").textContent = context.return_status || (claims.length > 1 ? `Связанных заявок: ${claims.length}` : !claims.length && card && !context.return_operation_id ? returnLookup(order, context) : "Не передан WB");
   $("#caseSummaryReturnDate").textContent = context.return_created_at ? formatCaseDate(context.return_created_at) : "Не передана";
   $("#caseSummaryReview").textContent = reviewLookup(card?.review)?.[0] || card?.review?.status_label || chat.review_status || "Статус не определён";
-  $("#caseSummaryRating").textContent = context.review_rating != null ? `${context.review_rating} из 5` : "Не передана";
+  const currentRating = currentReviewRating(card?.review, context);
+  $("#caseSummaryRating").textContent = currentRating != null ? `${currentRating} из 5` : "Не передана";
   $("#caseSummaryReviewChanged").textContent = caseReviewChange(card?.review) || "Не подтверждены";
   const capability = card?.review?.supplement_capability;
   $("#reviewSupplementStatus").textContent = capability?.confirmed
@@ -2311,15 +2319,25 @@ function uniqueMessages(messages) {
 
 // A confirmed send and the WB event have different IDs. Match only across
 // these two sources within this chat, after merging pages. Keep every WB event.
+function matchingUploads(local, echo) {
+  const sent = local.sent_files || [];
+  const received = echo.media_files || [];
+  if (!sent.length) return !echo.attachment_url && !received.length;
+  if (sent.length !== received.length) return false;
+  const kinds = files => files.map(file => file.kind).sort().join(",");
+  return kinds(sent) === kinds(received);
+}
+
 function visibleChatMessages(messages) {
-  const outgoing = messages.filter(m => m.sender === "seller" && m.delivery_status === "sent" && m.text);
+  const outgoing = messages.filter(m => m.sender === "seller" && m.delivery_status === "sent" && (m.text || m.sent_files?.length));
   if (!outgoing.length) return messages;
   const echoes = messages.filter(m => m.sender === "seller" && m.delivery_status === "received"
-    && !m.seller_portal && !m.attachment_url && !m.media_files?.length);
+    && !m.seller_portal);
   const hidden = new Set();
   for (const local of outgoing) {
     const sent = Date.parse(local.occurred_at);
-    const index = echoes.findIndex(m => m.text === local.text && Math.abs(Date.parse(m.occurred_at) - sent) <= 5000);
+    const index = echoes.findIndex(m => (m.text || "") === (local.text || "") &&
+      Math.abs(Date.parse(m.occurred_at) - sent) <= 5000 && matchingUploads(local, m));
     if (index >= 0) {
       echoes.splice(index, 1);
       hidden.add(local.id);
@@ -2345,9 +2363,12 @@ function messageHistoryHtml(messages, accountId) {
 
 function messageHtml(message, accountId) {
   const files = WbCustomerMedia.entries(message, "chat", accountId);
+  const uploads = (message.sent_files || []).map(file =>
+    '<div class="attachment-pill">' + (file.kind === "photo" ? "Фото" : "PDF") + " · " +
+      escapeHtml(file.name) + "</div>").join("");
   return `<div class="message-row ${message.sender}" data-message-id="${escapeHtml(message.id)}"><article class="bubble">
-      ${message.text || !files.length ? "<p>" + escapeHtml(message.text || "Вложение без текста") + "</p>" : ""}
-      ${WbCustomerMedia.chatLinks(files)}
+      ${message.text || (!files.length && !uploads) ? "<p>" + escapeHtml(message.text || "Вложение без текста") + "</p>" : ""}
+      ${uploads}${WbCustomerMedia.chatLinks(files)}
       <footer><span class="${message.delivery_status === "simulated" ? "simulated" : ""}">${message.delivery_status === "simulated" ? "демо" : ""}</span><time>${formatTime(message.occurred_at)}</time></footer>
     </article></div>`;
 }
@@ -2448,7 +2469,8 @@ function renderConversation() {
   const sendButton = $("#sendButton");
   input.disabled = !canSend;
   input.placeholder = canSend ? "Сообщение покупателю…" : "Безопасный режим: отправка сообщений отключена";
-  sendButton.disabled = !canSend;
+  sendButton.disabled = !canSend || sendingChats.has(sendIntentKey(chat));
+  window.WbChatAttachments?.setChat(chat, canSend);
   sendButton.innerHTML = canSend ? "Отправить <kbd>Ctrl ↵</kbd>" : "Только чтение";
   $("#newSendIntent").hidden = !canSend || !localStorage.getItem(sendIntentKey(chat));
   $(".composer").classList.toggle("read-only", !canSend);
@@ -3084,7 +3106,8 @@ function renderCaseTabs(chat, payload = chat.case_card || {}) {
   $("#drawerReviewSource").textContent = ({official: "Официальный API", internal: "Кабинет WB", history: "Локальная история", demo: "Демонстрационные данные"})[review.status_source] || "Не подтверждён";
   $("#drawerReviewRaw").textContent = review.status_raw || (review.status_source === "demo" ? "Демонстрационный режим · WB не опрашивался" : (review.status_explicit ? "WB не передал текстовое значение" : "Явное поле статуса отсутствует в подтверждённом ответе"));
   $("#drawerReviewObserved").textContent = review.observed_at ? formatCaseDate(review.observed_at) : "—";
-  $("#drawerReviewRating").textContent = context.review_rating != null ? `${context.review_rating} из 5` : "Не передана";
+  const currentRating = currentReviewRating(review, context);
+  $("#drawerReviewRating").textContent = currentRating != null ? `${currentRating} из 5` : "Не передана";
   renderCaseReviewVersions($("#drawerVersionPair"), review, context, chat.account_id);
   renderDrawerReviewAnswer(review);
   const conflicts = review.conflicts || [];
@@ -3401,6 +3424,8 @@ async function syncNow() {
   }
 }
 
+const sendingChats = new Set();
+
 function sendIntentKey(chat) {
   return `wbcrm.send.${encodeURIComponent(chat.account_id)}.${encodeURIComponent(chat.wb_chat_id)}`;
 }
@@ -3435,19 +3460,33 @@ async function newSendIntent() {
   }
 }
 
+function chatMessageBody(text, intent, files) {
+  if (!files.length) return JSON.stringify({text, ...intent});
+  const form = new FormData();
+  for (const [name, value] of Object.entries({text, ...intent})) {
+    if (value != null) form.append(name, value);
+  }
+  for (const file of files) form.append("file", file);
+  return form;
+}
+
 async function sendMessage() {
   const chat = state.activeChat;
   const input = $("#messageInput");
   const text = input.value.trim();
   const account = state.accounts.find((item) => item.id === chat?.account_id);
-  if (!chat || !text) return;
+  const attachments = window.WbChatAttachments;
+  const files = attachments?.files(chat) || [];
+  if (!chat || (!text && !files.length) || READ_ONLY) return;
   if (state.accountId !== "all" && chat.account_id !== state.accountId) return toast("Кабинет изменился. Откройте диалог заново.", true);
   if (account?.can_send_messages === false) return toast("CRM работает только на чтение", true);
   const button = $("#sendButton");
-  if (button.disabled) return;
+  const key = sendIntentKey(chat);
+  if (button.disabled || sendingChats.has(key)) return;
+  sendingChats.add(key);
   button.disabled = true;
+  attachments?.setBusy(chat, true);
   try {
-    const key = sendIntentKey(chat);
     let intent = JSON.parse(localStorage.getItem(key) || "null");
     if (!intent) {
       const {restore_epoch, account_id, wb_chat_id} = await intentLookup(chat);
@@ -3461,7 +3500,14 @@ async function sendMessage() {
       localStorage.setItem(key, JSON.stringify(intent));
     }
     if (!sameChat(state.activeChat, chat) || (state.accountId !== "all" && state.accountId !== chat.account_id)) return;
-    const payload = await api(`/api/chats/${chat.id}/messages`, { method: "POST", body: JSON.stringify({ text, ...intent }) });
+    const selected = attachments?.files(chat) || [];
+    if (selected.length !== files.length || files.some((file, i) => file !== selected[i])) {
+      return toast("Вложения изменились. Проверьте сообщение перед отправкой.", true);
+    }
+    const payload = await api(`/api/chats/${chat.id}/messages`, {
+      method: "POST", body: chatMessageBody(text, intent, files)
+    });
+    if (files.length) attachments.clear(chat);
     if (JSON.parse(localStorage.getItem(key) || "null")?.request_id === intent.request_id) localStorage.removeItem(key);
     // The operator may have switched chats or edited the draft while WB replied.
     const draftKey = `wbcrm.draft.${chat.account_id}.${chat.id}`;
@@ -3473,8 +3519,11 @@ async function sendMessage() {
   } catch (error) {
     toast(error.message, true);
   } finally {
+    sendingChats.delete(key);
+    attachments?.setBusy(chat, false);
     const active = state.accounts.find(item => item.id === state.activeChat?.account_id);
-    button.disabled = active?.can_send_messages === false;
+    button.disabled = READ_ONLY || !state.activeChat || active?.can_send_messages === false ||
+      sendingChats.has(sendIntentKey(state.activeChat));
     if (state.activeChat) $("#newSendIntent").hidden = button.disabled || !localStorage.getItem(sendIntentKey(state.activeChat));
   }
 }

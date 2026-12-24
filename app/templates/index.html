@@ -49,6 +49,7 @@
   <link rel="stylesheet" href="/static/select-arrows.css?v={{ static_revision }}">
   <script defer src="/static/select-menu.js?v={{ static_revision }}"></script>
 <link rel="stylesheet" href="/static/chat-personal.css?v=1217-1">
+  <link rel="stylesheet" href="/static/chat-attachments.css?v={{ static_revision }}">
 </head>
 <body>
   <svg class="icon-sprite" aria-hidden="true">
@@ -202,8 +203,32 @@
               <p class="mobile-read-only-notice" role="status">Только просмотр — отправка недоступна</p>
               <div class="template-row" id="templateButtons"></div>
               <div class="composer-box">
+                <section id="attachmentMenu" aria-label="Выберите тип вложения" hidden>
+                  <button type="button" id="attachPhoto">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m4 18 5-5 3 3 5-6 4 5"/></svg>
+                    Фото <small>JPEG, PNG</small>
+                  </button>
+                  <button type="button" id="attachDocument">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2ZM13 3v6h6M9 13h6M9 17h4"/></svg>
+                    Документ <small>PDF</small>
+                  </button>
+                  <small>До 5 МБ на файл, до 30 МБ и 100 файлов в сообщении</small>
+                </section>
+                <input type="file" id="attachmentPhotos" accept="image/jpeg,image/png" multiple hidden>
+                <input type="file" id="attachmentDocuments" accept="application/pdf" multiple hidden>
+                <section id="attachmentTray" aria-label="Вложения к сообщению" hidden>
+                  <header>
+                    <span id="attachmentSummary" role="status"></span>
+                    <button id="clearAttachments" type="button">Убрать все</button>
+                  </header>
+                  <ul id="attachmentList"></ul>
+                </section>
+                <p id="attachmentError" role="alert"></p>
                 <textarea id="messageInput" rows="1" aria-label="Сообщение покупателю" maxlength="1000" placeholder="Сообщение покупателю…"></textarea>
                 <div>
+                  <button type="button" id="attachButton" aria-label="Прикрепить файл" title="Прикрепить файл" aria-controls="attachmentMenu" aria-expanded="false" disabled>
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m20.5 11.5-8.8 8.8a6 6 0 0 1-8.5-8.5l9-9a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.8-2.8l8.4-8.4"/></svg>
+                  </button>
                   <span id="draftState" role="status"></span>
                   <button type="button" class="secondary" id="newSendIntent" hidden>Новая попытка после сверки</button>
                   <button id="sendButton">Отправить <kbd>Ctrl ↵</kbd></button>
@@ -693,6 +718,7 @@
   <script defer src="/static/support-themes.js?v={{ static_revision }}"></script>
   <script defer src="/static/order-drawer-focus.js?v={{ static_revision }}"></script>
   <script src="{{ url_for('static', path='chat-timing.js') }}?v={{ static_revision }}" defer></script>
+  <script defer src="/static/chat-attachments.js?v={{ static_revision }}"></script>
   <script src="{{ url_for('static', path='app.js') }}?v={{ static_revision }}" defer></script>
   <script src="{{ url_for('static', path='sync_sources.js') }}?v={{ static_revision }}" defer></script>
   <script defer src="/static/chat-panel-size.js?v={{ static_revision }}"></script>

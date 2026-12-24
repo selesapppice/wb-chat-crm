@@ -31,6 +31,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError, TimeoutError as PoolTimeo
 from . import STATIC_REVISION, chat_delta, response_cache, two_factor, watch_state
 from .first_access import check_first_access, credential_path, prepare_first_access
 from .chat_delivery import chat_samples
+from .chat_uploads import SendMessageBody, read_chat_message
 from .chat_cards import media_revision
 from .account_registry import (
     current_browser_profile, enabled_account_filter, enabled_account_ids, is_enabled_account,
@@ -542,14 +543,6 @@ async def local_database_availability(request: Request, call_next):
     return response
 
 
-class SendMessageBody(BaseModel):
-    text: str = Field(min_length=1, max_length=1000)
-    request_id: UUID | None = None
-    restore_epoch: UUID | None = None
-    account_id: str | None = Field(default=None, max_length=100)
-    wb_chat_id: str | None = Field(default=None, max_length=200)
-
-
 class CabinetWritePermissionBody(BaseModel):
     enabled: StrictBool
     expected_enabled: StrictBool
@@ -747,13 +740,16 @@ def message_payload(message: Message) -> dict[str, Any]:
     # Only an API-originated WB event can echo a CRM send. Some old events
     # omit source, so send a negative hint for known non-API authors only.
     origin = {}
-    if message.sender == "seller" and message.delivery_status == "received":
+    if message.sender == "seller":
         try:
             event = json.loads(message.raw_json or "{}")
         except (TypeError, ValueError):
             event = {}
-        if isinstance(event, dict) and event.get("source") == "seller-portal":
-            origin["seller_portal"] = True
+        if isinstance(event, dict):
+            if message.delivery_status == "received" and event.get("source") == "seller-portal":
+                origin["seller_portal"] = True
+            if message.delivery_status in ("sent", "simulated") and event.get("sent_files"):
+                origin["sent_files"] = event["sent_files"]
     return {
         **origin,
         "id": message.id,
@@ -2407,13 +2403,15 @@ def chat_send_intent(chat_id: int, db: DbSession, account_id: str, wb_chat_id: s
 
 
 @app.post("/api/chats/{chat_id}/messages")
-async def send_message(chat_id: int, body: SendMessageBody, request: Request, db: DbSession):
+async def send_message(
+    chat_id: int, body: Annotated[SendMessageBody, Depends(read_chat_message)], request: Request, db: DbSession,
+):
     chat = db.scalar(select(Chat).options(selectinload(Chat.account)).where(Chat.id == chat_id))
     if chat is None or (chat.is_demo and not settings.demo_mode):
         raise HTTPException(404, "Чат не найден")
     text = body.text.strip()
-    if not text:
-        raise HTTPException(422, "Введите сообщение")
+    if not text and not body.files:
+        raise HTTPException(422, "Введите сообщение или прикрепите файл")
 
     token = account_token(settings, chat.account_id)
     simulated = settings.demo_mode or chat.is_demo
@@ -2431,7 +2429,7 @@ async def send_message(chat_id: int, body: SendMessageBody, request: Request, db
         intent = str(body.request_id)
         check_external_send(db, chat.account_id, "chat", chat.wb_chat_id, intent,
                             str(body.restore_epoch) if body.restore_epoch else None)
-        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        digest = body.digest()
         key = (chat.account_id, chat.wb_chat_id, intent)
         existing = db.get(ChatSendReceipt, key)
         if existing:
@@ -2474,7 +2472,10 @@ async def send_message(chat_id: int, body: SendMessageBody, request: Request, db
                     db.rollback()
                     raise HTTPException(409, "Попытка уже зарегистрирована") from exc
                 try:
-                    response = await client.send_message(reply_sign, text)
+                    if body.files:
+                        response = await client.send_message(reply_sign, text, body.files)
+                    else:
+                        response = await client.send_message(reply_sign, text)
                     result = response.get("result") if isinstance(response, dict) else None
                     if isinstance(result, dict) and result.get("chatID") not in (None, "", key[1]):
                         raise WBAPIError("WB вернул другой идентификатор чата")
@@ -2510,7 +2511,8 @@ async def send_message(chat_id: int, body: SendMessageBody, request: Request, db
         occurred_at=sent_at,
         delivery_status="simulated" if simulated else "sent",
         actor_user_id=principal.id if principal and not simulated else None,
-        raw_json="{}",
+        raw_json=json.dumps({"sent_files": [f.metadata() for f in body.files]}, ensure_ascii=False)
+        if body.files else "{}",
     )
     db.add(message)
     if receipt is not None:
@@ -2520,7 +2522,7 @@ async def send_message(chat_id: int, body: SendMessageBody, request: Request, db
         db.refresh(chat)
         reconcile_unread(db, chat.account_id, [chat])
     if not chat.updated_at or chat.updated_at.replace(tzinfo=None) <= sent_at.replace(tzinfo=None):
-        chat.preview = text
+        chat.preview = text or body.files[0].name
         chat.updated_at = sent_at
     db.commit()
     db.refresh(message)

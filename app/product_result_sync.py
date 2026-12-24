@@ -27,8 +27,13 @@ def read_only(settings):
         settings.allow_question_answers, settings.allow_review_answers))
 
 
-def profile(db, settings, key):
+def profile(db, settings, key, *, feedback_reader=False):
     """Check all independent identities. Never select by display name or array position."""
+    # Only the scheduled, read-only Seller GETs may coexist with chat replies.
+    chat_separate = (feedback_reader and settings.public_origin and settings.require_existing_database
+                     and settings.adspower_api_url.rstrip("/") == "http://127.0.0.1:50325")
+    if chat_separate:
+        settings = settings.model_copy(update={"allow_send_messages": False})
     if not read_only(settings) or not re.fullmatch("wb_[0-9a-f]{32}", key):
         return None
     if not is_enabled_account(db, key, settings.active_account_ids):
@@ -43,8 +48,11 @@ def profile(db, settings, key):
             or not reg.adspower_profile_version or key != "wb_" + sid.replace("-", "")
             or official_sid != sid):
         return None
-    if db.scalar(select(CabinetWritePermission.account_id).where(
-            CabinetWritePermission.account_id == key, CabinetWritePermission.enabled.is_(True))):
+    writes = select(CabinetWritePermission.account_id).where(
+        CabinetWritePermission.account_id == key, CabinetWritePermission.enabled.is_(True))
+    if chat_separate:
+        writes = writes.where(CabinetWritePermission.kind != "chat")
+    if db.scalar(writes):
         return None
     return (reg.adspower_profile_id, reg.adspower_profile_version, sid)
 
@@ -154,11 +162,11 @@ async def refresh_seller(key, limit):
     return await seller(scheduled=True, registered_id=key, limit=limit)
 
 
-def paired_accounts(sessions, settings):
+def paired_accounts(sessions, settings, *, feedback_reader=False):
     with sessions() as db:
         keys = db.scalars(select(Account.id).join(CabinetRegistration, CabinetRegistration.account_id == Account.id)
                           .where(Account.enabled.is_(True)).order_by(Account.name)).all()
-        return [key for key in keys if profile(db, settings, key)]
+        return [key for key in keys if profile(db, settings, key, feedback_reader=feedback_reader)]
 
 
 async def _cycle(sessions, settings, *, seller):
@@ -167,7 +175,7 @@ async def _cycle(sessions, settings, *, seller):
     name = "Seller" if seller else "Product API"
     while read_only(settings):
         try:
-            for key in paired_accounts(sessions, settings):
+            for key in paired_accounts(sessions, settings, feedback_reader=seller):
                 if time.monotonic() < due.get(key, 0):
                     continue
                 try:

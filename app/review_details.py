@@ -109,9 +109,30 @@ def _current_version(row: ReviewSnapshot, raw: dict, last: ReviewVersion | None)
 
 
 def _rid_values(row: ReviewSnapshot, raw: dict):
+    from .return_links import RID
+
     f12 = f12_projection(raw) or {}
-    candidates = (row.rid, raw.get("srid"), raw.get("rid"), raw.get("rId"), f12.get("rid"))
+    candidates = (row.rid, *(raw.get(key) for key in RID), f12.get("rid"),
+                  review_raw(f12.get("feedbackInfo")).get("rid"))
     return {str(value) for value in candidates if type(value) in (str, int) and str(value).strip()}
+
+
+def _article_values(row: ReviewSnapshot, raw: dict):
+    seller = f12_projection(raw) or {}
+    product = review_raw(seller.get("productInfo"))
+    articles = [row.nm_id, seller.get("rid_nm_id"), product.get("wbArticle")]
+    for source in (raw, review_raw(raw.get("productDetails")), product):
+        articles.extend(source.get(key) for key in ("nmId", "nmID", "nm_id"))
+    return {str(value) for value in articles if type(value) in (str, int) and str(value).strip()}
+
+
+def matches_review_order(row: ReviewSnapshot, raw: dict, rid: str, article: str | None):
+    """Check all saved sources before accepting an independently established order link."""
+    articles = _article_values(row, raw)
+    if article:
+        articles.add(str(article))
+    return (len(articles) <= 1 and not _rid_values(row, raw) - {rid}
+            and raw.get("id") in (None, row.feedback_id))
 
 
 def _rid(row: ReviewSnapshot, raw: dict):
@@ -128,13 +149,7 @@ def _consistent_pair(rows, raw):
         if any(value not in (None, "") and not valid_feedback_id(value)
                for value in (data.get("parentFeedbackId"), data.get("childFeedbackId"))):
             return False
-        product = review_raw(data.get("productDetails"))
-        seller = review_raw((f12_projection(data) or {}).get("productInfo"))
-        for value in (row.nm_id, product.get("nmId"), product.get("nmID"),
-                      seller.get("nmId"), seller.get("wbArticle"),
-                      (f12_projection(data) or {}).get("rid_nm_id")):
-            if type(value) in (int, str) and str(value).strip():
-                articles.add(str(value))
+        articles.update(_article_values(row, data))
         rids.update(_rid_values(row, data))
     return len(articles) <= 1 and len(rids) <= 1
 
@@ -259,10 +274,30 @@ def _related(db: Session, keys: set[tuple[str, str]]):
     return orders, returns, history
 
 
-def review_details(db: Session, rows: list[ReviewSnapshot]) -> dict[int, dict[str, Any]]:
+def _pair_media(pair, raw):
+    """Expose the gallery of a confirmed pair using each file's own review URL."""
+    files, seen = [], set()
+    for member in pair:
+        media = review_media(member, raw[member.id])
+        for item in gallery(media.get("photos"), media.get("video")):
+            file = item.view(member, "review")
+            key = file.get("original_url") or file.get("url")
+            if key and key not in seen:
+                files.append(file)
+                seen.add(key)
+    return files
+
+
+def review_details(db: Session, rows: list[ReviewSnapshot], *,
+                   chat_order: tuple[str, str | None] | None = None) -> dict[int, dict[str, Any]]:
     if not rows:
         return {}
     raw = {row.id: review_raw(row.raw_json) for row in rows}
+    if chat_order:
+        rows = [row for row in rows if row.rid == chat_order[0]
+                and matches_review_order(row, raw[row.id], *chat_order)]
+        if not rows:
+            return {}
     pairs = _linked_pairs(db, rows, raw)
     keys = {row.id: (row.account_id, _rid(row, raw[row.id])) for row in rows}
     orders, returns, history = _related(db, {key for key in keys.values() if key[1]})
@@ -272,7 +307,7 @@ def review_details(db: Session, rows: list[ReviewSnapshot]) -> dict[int, dict[st
     for row in rows:
         data, key = raw[row.id], keys[row.id]
         media = review_media(row, data)
-        attachments = gallery(media.get("photos"), media.get("video"))
+        files = [item.view(row, "review") for item in gallery(media.get("photos"), media.get("video"))]
         selected = _current_version(row, data, last.get(row.id))
         current = selected
         original = _first_version(row, data, first.get(row.id))
@@ -284,7 +319,8 @@ def review_details(db: Session, rows: list[ReviewSnapshot]) -> dict[int, dict[st
             role = "supplement"
         elif any(valid_feedback_id(sample.get("childFeedbackId")) for sample in (data, seller)):
             role = "original"
-        if row.id in pairs:
+        if row.id in pairs and (not chat_order or all(
+                matches_review_order(member, raw[member.id], *chat_order) for member in pairs[row.id])):
             parent, child = pairs[row.id]
             role = "original" if parent.id == row.id else "supplement"
             parent_copy = _current_version(parent, raw[parent.id], last.get(parent.id))
@@ -294,6 +330,8 @@ def review_details(db: Session, rows: list[ReviewSnapshot]) -> dict[int, dict[st
                             "published_at": _iso(parent.review_created_at)}
                 current = {**child_copy, "source_feedback_id": child.feedback_id,
                            "published_at": _iso(child.review_created_at)}
+                if chat_order:
+                    files = _pair_media((parent, child), raw)
         details[row.id] = {
             "first_version": original, "current_version": current, "feedback_role": role,
             "complaint_status_raw": review_text(complaint, "status") or None,
@@ -302,7 +340,7 @@ def review_details(db: Session, rows: list[ReviewSnapshot]) -> dict[int, dict[st
             **review_response_display(row, data),
             "was_viewed": data.get("wasViewed") if isinstance(data.get("wasViewed"), bool) else None,
             "media": media, "rid": key[1], "order": orders.get(key),
-            "media_files": [item.view(row, "review") for item in attachments],
+            "media_files": files,
             "returns": returns.get(key, []), "return_history": history.get(key, []),
         }
     return details

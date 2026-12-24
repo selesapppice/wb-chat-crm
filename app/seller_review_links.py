@@ -28,6 +28,41 @@ def _identifier(value):
             and bool(re.fullmatch(r"[a-zA-Z0-9_.:=+/@-]+", value)))
 
 
+def _agrees(sample, fid, article, rid):
+    """Reject inconsistent aliases, including malformed values, before writing a RID."""
+    for key in ("id", "feedbackId", "feedbackID", "feedback_id"):
+        if sample.get(key) not in (None, "", fid):
+            return False
+    for source in (sample, _obj(sample.get("feedbackInfo"))):
+        if any(source.get(key) not in (None, "", rid) for key in ("rid", "rId", "srid", "srID")):
+            return False
+    for source in (sample, _obj(sample.get("productInfo")), _obj(sample.get("productDetails"))):
+        for key in ("nmId", "nmID", "nm_id", "wbArticle", "rid_nm_id"):
+            value = source.get(key)
+            if value not in (None, "") and (type(value) not in (str, int) or str(value) != article):
+                return False
+    return True
+
+
+def collect_article_links(payload, article, claims):
+    """Read the very same v2 page as F/G. None permanently disqualifies a disputed ID."""
+    entries, _ = _feedbacks(payload)
+    stamp = datetime.now(timezone.utc).isoformat()
+    for item in entries:
+        fid = item.get("id")
+        if not _identifier(fid):
+            continue
+        rid = _obj(item.get("feedbackInfo")).get("rid")
+        product = _obj(item.get("productInfo"))
+        if (str(product.get("wbArticle") or "") != article or not _identifier(rid)
+                or not _agrees(item, fid, article, rid)):
+            claims[fid] = None
+            continue
+        prior = claims.setdefault(fid, (article, rid, stamp))
+        if prior and prior[:2] != (article, rid):
+            claims[fid] = None
+
+
 async def collect_links(context, headers, verify, *, pause=1.2, max_pages=400, nm_id=None):
     """Require both lanes to finish. Discard ambiguous duplicates across pages."""
     if nm_id is not None and not re.fullmatch(r"[1-9][0-9]{0,18}", nm_id):
@@ -92,35 +127,42 @@ async def collect_links(context, headers, verify, *, pause=1.2, max_pages=400, n
 
 
 def attach_links(db, supplier_id, links):
+    return _attach_links(db, ACCOUNT, supplier_id, links)
+
+
+def _attach_links(db, account_id, supplier_id, links, *, missing_only=False):
     """Caller owns a short local transaction. Keep original review and observation times."""
-    account = db.get(Account, ACCOUNT)
+    account = db.get(Account, account_id)
     if not supplier_id or not account or not account.enabled or not db.scalar(
-        select(InternalWbAccountBinding.id).where(InternalWbAccountBinding.account_id == ACCOUNT,
+        select(InternalWbAccountBinding.id).where(InternalWbAccountBinding.account_id == account_id,
                                                  InternalWbAccountBinding.supplier_id == supplier_id)
     ):
         raise ValueError("supplier_not_paired")
     stats = Counter()
-    for row in db.scalars(select(ReviewSnapshot).where(
-            ReviewSnapshot.account_id == ACCOUNT, ReviewSnapshot.feedback_id.in_(list(links)))):
+    rows = select(ReviewSnapshot).where(
+        ReviewSnapshot.account_id == account_id, ReviewSnapshot.feedback_id.in_(list(links)))
+    if missing_only:
+        # Repeated F/G runs should not load the JSON of already linked reviews.
+        rows = rows.where(ReviewSnapshot.rid.is_(None) | (ReviewSnapshot.rid == ""))
+    for row in db.scalars(rows):
         article, rid, stamp = links[row.feedback_id]
-        if not _identifier(rid) or not article.isdigit() or str(row.nm_id or "") != article:
+        if (not _identifier(row.feedback_id) or not _identifier(rid)
+                or not re.fullmatch(r"[1-9][0-9]{0,18}", article) or row.nm_id != article):
             stats["article_or_id_mismatch"] += 1
             continue
         try:
             raw = json.loads(row.raw_json or "{}")
         except (ValueError, TypeError):
             raw = None
-        if not isinstance(raw, dict) or (F12_KEY in raw and not f12_projection(raw)):
+        if not isinstance(raw, dict) or (F12_KEY in raw and _obj(raw[F12_KEY]).get("source") != "seller_internal_fetch"):
             stats["invalid_snapshot"] += 1
             continue
         old = f12_projection(raw, legacy_observed_at=row.last_seen_at) or {}
         info = _obj(old.get("feedbackInfo"))
         product = _obj(old.get("productInfo"))
-        ids = [row.rid, raw.get("rid"), raw.get("rId"), raw.get("srid"), old.get("rid"), info.get("rid")]
-        articles = [product.get("nmId"), product.get("wbArticle"), _obj(raw.get("productDetails")).get("nmId")]
-        if (any(x not in (None, "", rid) for x in ids)
-                or any(x not in (None, "") and str(x) != article for x in articles)
-                or raw.get("id") not in (None, row.feedback_id)):
+        if (row.rid not in (None, "", rid)
+                or any(not _agrees(sample, row.feedback_id, article, rid) for sample in (raw, old))
+                or any(key in old and not isinstance(old[key], dict) for key in ("productInfo", "feedbackInfo"))):
             stats["conflict"] += 1
             continue
         if row.rid == rid:
@@ -134,8 +176,28 @@ def attach_links(db, supplier_id, links):
         row.raw_json = json.dumps(raw, ensure_ascii=False)
         row.updated_at = datetime.now(timezone.utc)
         stats["added"] += 1
-    stats["missing_in_crm"] = len(links) - sum(stats.values())
+    stats["already_linked_or_absent" if missing_only else "missing_in_crm"] = len(links) - sum(stats.values())
     return stats
+
+
+async def save_registered_links(sessions, settings, registered, claims):
+    """After both F/G lists complete, recheck the original browser binding under each write lock."""
+    from .account_registry import reserve_registry_write
+    from .product_result_sync import profile
+
+    account_id, expected = registered
+    keys = [fid for fid, claim in claims.items() if claim]
+    totals = Counter(conflicts_or_invalid=len(claims) - len(keys))
+    for start in range(0, len(keys), 400):
+        batch = {fid: claims[fid] for fid in keys[start:start + 400]}
+        with sessions() as db:
+            reserve_registry_write(db)
+            if not expected or profile(db, settings, account_id, feedback_reader=True) != expected:
+                raise ValueError("seller_profile_changed")
+            totals.update(_attach_links(db, account_id, expected[2], batch, missing_only=True))
+            db.commit()
+        await asyncio.sleep(0)
+    return totals
 
 
 async def sync_links(context, headers, verify, supplier_id, sessions, *, nm_id=None):
