@@ -34,7 +34,7 @@ FILES = DEPLOY_FILES | FIXTURES | {
     "deploy/README.md", "tools/package_release.py", "tools/probe_seller_order_position.py",
     "tools/sync_seller_feedback_fg.py", "tools/sync_order_sales.py", "tools/reconcile_sales_report.py",
     "tools/reconcile_saved_reports.py", "tools/sync_public_product.py", "tools/watch_seller_feedback_fg.py",
-    "tools/run_local_crm.py", "tools/import_review_ai_suggestion.py",
+    "tools/run_local_crm.py", "tools/ecomos_bind.py", "tools/import_review_ai_suggestion.py",
 }
 SOURCE = re.compile(
     r"app/[a-z_][a-z0-9_]*\.py|app/static/[a-z0-9_-]+\.(?:js|css)|app/templates/[a-z0-9_]+\.html"

@@ -66,6 +66,11 @@ def _keep_current_login_security(staged, previous):
     _keep_current_owner_access(staged, previous)
     same = _same_identities(staged, previous)
     tables = _tables(previous)
+    if "ecomos_bindings" in tables:
+        _ensure_table(staged, previous, "ecomos_bindings")
+        links = previous.execute("SELECT team_id,ecomos_user_id,user_id,created_at FROM ecomos_bindings")
+        staged.executemany("INSERT INTO ecomos_bindings(team_id,ecomos_user_id,user_id,created_at) VALUES (?,?,?,?)",
+                           (row for row in links if row[2] in same))
     if "user_pult_grants" in tables:
         _ensure_table(staged, previous, "user_pult_grants")
         grants = previous.execute("SELECT user_id, capability FROM user_pult_grants")
@@ -138,6 +143,10 @@ def protect_restored_database(staged: Path, previous: Path | None) -> None:
         prior_sources = []
         # A snapshot cannot prove that a grant is still valid. Reapply only verified
         # current grants below, even when the previous installation predates the pult.
+        # A restore must not resurrect old SSO challenges, sessions or employee links.
+        for table in ("ecomos_attempts", "ecomos_sessions", "ecomos_bindings"):
+            if table in _tables(db):
+                db.execute(f"DELETE FROM {table}")
         if "user_pult_grants" in _tables(db):
             db.execute("DELETE FROM user_pult_grants")
         if previous is not None:

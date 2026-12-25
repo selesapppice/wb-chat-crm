@@ -22,7 +22,7 @@
 
 ### Подключения
 
-- [Caddy](Caddyfile) принимает HTTPS и передаёт запросы на `127.0.0.1:8814`. Домен должен совпадать с `PUBLIC_ORIGIN`. Для [встраивания в портал](Caddyfile.iframe.example) замените `https://portal.example.com` во всех директивах `frame-ancestors`. Вход открывается отдельно.
+- [Caddy](Caddyfile) передаёт запросы основного домена из `PUBLIC_ORIGIN` на `127.0.0.1:8814`. Для EcomOS добавьте [второй хост](Caddyfile.iframe.example) и направьте его DNS-запись на сервер CRM. Заголовки для iframe задаёт приложение.
 - Штатная служба допускает только локальные соединения. [Дополнение для WB](wb-crm-test.service.d/10-wb-api.conf.example) сбрасывает **все** IP-ограничения службы. Сначала ограничьте исходящий трафик на уровне сети. Дополнение устанавливается в `/etc/systemd/system/wb-crm-test.service.d/10-wb-api.conf`.
 - Службе нужен доступ к сокетам `/run/crm-sol/reviews.sock` для отзывов (v2) и `/run/wb-crm-drafts.sock` для чатов и вопросов.
 - Имена кабинетов берутся из БД или локального `CABINET_DIRECTORY`. Для сверки профилей моста AdsPower задайте соответствующие `ADSPOWER_ENTITY_*`. Имена не определяют права.
@@ -35,3 +35,19 @@
 2. Обновите код и зависимости через `.venv/bin/python -m pip install -r requirements.txt`. При изменении службы выполните `systemctl daemon-reload`, затем `systemctl restart wb-crm-test`. При миграции запуск займёт больше времени.
 3. После правок прокси выполните `caddy validate --config /etc/caddy/Caddyfile` и только при успешной проверке — `systemctl reload caddy`.
 4. Проверьте `systemctl is-active wb-crm-test`, `/api/health`, вход, открытие чатов и время последнего успешного опроса WB по кабинетам. При откате после смены схемы верните совместимую базу вместе с кодом и ключом.
+
+## Вход из EcomOS
+
+Для обмена кодом откройте службе исходящий HTTPS к `ecom-group.ru`. Укажите `CRM_SSO_SECRET` в закрытом файле окружения службы и перезапустите её. Без секрета начало входа доступно, подтверждение вернёт 503.
+
+Управляйте привязками из каталога приложения с окружением и правами пользователя службы. В примере замените оба номера и логин на согласованные значения.
+
+```sh
+.venv/bin/python -m tools.ecomos_bind --team-id 7 --user-id 42 --login employee
+.venv/bin/python -m tools.ecomos_bind --list
+.venv/bin/python -m tools.ecomos_bind --remove --team-id 7 --user-id 42 --login employee
+```
+
+При каждой смене пользователя или команды портал открывает в iframe `https://crm.ecom-group.ru/sso/ecomos/start?team_id=7` с текущим ID команды. После авторизации портал отправляет в тот же iframe форму POST с полями `code` и `state` на `https://crm.ecom-group.ru/sso/ecomos/callback`. Разрешённый родитель — `https://ecom-group.ru`.
+
+Права берутся из CRM. Владелец и пользователи со вторым фактором входят обычным способом. Отвязка завершает сеансы, открытые через эту привязку.

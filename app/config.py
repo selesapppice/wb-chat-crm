@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     port: int = 8810
     # Server mode: the HTTPS address employees open, e.g. https://crm.example.ru (served by a local reverse proxy).
     public_origin: str = ""
+    crm_sso_secret: SecretStr = Field(default=SecretStr(""), repr=False, exclude=True)
     server_secret_key_file: str = ""
     local_secret_directory: str = ""
     database_url: str = f"sqlite:///{(BASE_DIR / 'crm_chats.db').as_posix()}"

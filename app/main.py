@@ -61,7 +61,7 @@ from .local_backup import (
     sqlite_database_path, startup_migration_needed,
 )
 from .restore_protection import check_external_send
-from . import access_policy, owner_telegram
+from . import access_policy, ecomos_sso, owner_telegram
 from .access_control import (
     ALL_PERMISSIONS, PRESETS, READ_ONLY, catalog as access_catalog, dump_profile, landing as access_landing,
     owner_user_id, parse_profile, resolve as resolve_access, source_visible, totp_active, validate_grant,
@@ -437,6 +437,16 @@ app.include_router(owner_admin_router)
 app.include_router(pult_ai_router)
 
 
+@app.get(ecomos_sso.START, include_in_schema=False)
+def start_ecomos(request: Request):
+    return ecomos_sso.start(request, auth_session_factory)
+
+
+@app.post(ecomos_sso.CALLBACK, include_in_schema=False)
+async def callback_ecomos(request: Request):
+    return await ecomos_sso.callback(request, auth_session_factory, settings.crm_sso_secret.get_secret_value())
+
+
 _AUTH_PUBLIC_PATHS = {
     "/login", "/api/health", "/api/auth/status", "/api/auth/setup",
     "/api/auth/login", "/api/auth/logout", "/favicon.ico",
@@ -462,6 +472,14 @@ async def require_crm_login(request: Request, call_next):
     path = request.url.path
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         response_cache.clear_ttl()
+    if path in {ecomos_sso.START, ecomos_sso.CALLBACK}:
+        if not ecomos_sso.crm_host(request) or settings.demo_mode or not settings.public_origin:
+            return JSONResponse({"detail": "not_found"}, status_code=404)
+        return await call_next(request)
+    if ecomos_sso.crm_host(request) and request.method not in {"GET", "HEAD", "OPTIONS"}:
+        origins = request.headers.getlist("origin")
+        if origins and origins != ["https://" + ecomos_sso.CRM_HOST]:
+            return JSONResponse({"detail": "origin_mismatch"}, status_code=403)
     if path in _AUTH_PUBLIC_PATHS or path.startswith("/static/"):
         return await call_next(request)
     if path.startswith("/api/internal-wb/") and not _managed_demo() and not request.cookies.get(AUTH_COOKIE):
@@ -528,15 +546,22 @@ async def local_database_availability(request: Request, call_next):
                                                   context={"static_revision": STATIC_REVISION}, status_code=503)
 
     if not request.url.path.startswith("/static/"):
-        # Only the authenticated settings view requested by the same-origin
-        # workspace can be embedded. Normal pages and redirects remain denied.
-        if response.status_code == 200 and getattr(request.state, "settings_view", False):
+        nested = response.status_code == 200 and getattr(request.state, "settings_view", False)
+        if ecomos_sso.crm_host(request) and request.url.path in {
+                "/", "/workspace", "/operations", ecomos_sso.START, ecomos_sso.CALLBACK}:
+            # The settings iframe has both the CRM workspace and EcomOS as ancestors.
+            parents = ("'self' " if nested else "") + ecomos_sso.ECOMOS
+            response.headers["Content-Security-Policy"] = "frame-ancestors " + parents
+            if "X-Frame-Options" in response.headers:
+                del response.headers["X-Frame-Options"]
+        elif nested:
             response.headers["X-Frame-Options"] = "SAMEORIGIN"
             response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
         else:
             response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Referrer-Policy"] = "same-origin"
+        response.headers["Referrer-Policy"] = (
+            "no-referrer" if request.url.path.startswith("/sso/") else "same-origin")
         response.headers["Cache-Control"] = "no-store, max-age=0"
         response.headers["Pragma"] = "no-cache"
     response.headers["X-CRM-Version"] = APP_VERSION

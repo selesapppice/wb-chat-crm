@@ -185,6 +185,35 @@ class UserSession(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class EcomosBinding(Base):
+    __tablename__ = "ecomos_bindings"
+    __table_args__ = (
+        UniqueConstraint("team_id", "ecomos_user_id"),
+        UniqueConstraint("team_id", "user_id"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    team_id: Mapped[int] = mapped_column(Integer)
+    ecomos_user_id: Mapped[int] = mapped_column(Integer)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class EcomosSession(Base):
+    __tablename__ = "ecomos_sessions"
+    token_hash: Mapped[str] = mapped_column(ForeignKey("user_sessions.token_hash", ondelete="CASCADE"),
+                                            primary_key=True)
+    binding_id: Mapped[int] = mapped_column(ForeignKey("ecomos_bindings.id", ondelete="CASCADE"), index=True)
+
+
+class EcomosAttempt(Base):
+    __tablename__ = "ecomos_attempts"
+    browser_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    state: Mapped[str] = mapped_column(String(43))
+    code_verifier: Mapped[str] = mapped_column(String(43))
+    team_id: Mapped[int] = mapped_column(Integer)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class Chat(Base):
     __tablename__ = "chats"
     __table_args__ = (

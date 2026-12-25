@@ -15,7 +15,7 @@ GROUPS = {
     "settings": ("accounts", "cabinet_registrations", "cabinet_read_bindings", "cabinet_read_activations", "cabinet_write_permissions", "cabinet_write_permission_events", "internal_wb_account_bindings", "reply_templates", "ai_settings", "ai_setting_changes",
                  "ai_unavailable_policy_changes", "negative_threshold_changes", "negative_reasons", "return_deadline_changes"),
     "classifications": ("negative_review_classifications", "negative_review_classification_revisions"),
-    "users": ("users", "user_access_events"),
+    "users": ("users", "user_access_events", "ecomos_bindings"),
     "receipts": ("reply_action_logs", "return_action_logs", "chat_send_receipts"),
     "chat_messages": ("messages",),
     "drafts": ("reply_drafts", "chat_notes", "ai_work_items", "ai_work_requests",

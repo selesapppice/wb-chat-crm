@@ -19,6 +19,9 @@ def public_request(request: Request) -> bool:
     origin = get_settings().public_origin.strip()
     if not origin:
         return False
+    from .ecomos_sso import crm_host
+    if crm_host(request):
+        return True
     parsed = urlsplit(origin)
     return (parsed.scheme == "https" and request.url.scheme == "https"
             and request.url.hostname == parsed.hostname
