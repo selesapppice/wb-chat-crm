@@ -444,7 +444,7 @@ def start_ecomos(request: Request):
 
 @app.post(ecomos_sso.CALLBACK, include_in_schema=False)
 async def callback_ecomos(request: Request):
-    return await ecomos_sso.callback(request, auth_session_factory, settings.crm_sso_secret.get_secret_value())
+    return await ecomos_sso.callback(request, auth_session_factory, settings)
 
 
 _AUTH_PUBLIC_PATHS = {

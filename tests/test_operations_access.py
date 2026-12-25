@@ -103,6 +103,10 @@ def test_pult_opens_incident_and_filters_journal_in_browser(local_app):
     client.post("/api/auth/logout")
     client.post("/api/auth/login",json={"login":"developer","password":"fixture-account-pass"}).raise_for_status()
     inspect_and_record(factory,main.settings)
+    # The technical panel uses the public cabinet label returned by the API.
+    accounts = client.get("/api/infrastructure/status").json()["accounts"]
+    label = next(a["name"] for a in accounts if a["id"] == "zhelezoglo")
+    assert label.strip()
     origin=str(client.base_url).rstrip("/")
     errors=[]
     def route_local(route):
@@ -119,7 +123,7 @@ def test_pult_opens_incident_and_filters_journal_in_browser(local_app):
             page.on("pageerror",lambda e: errors.append(type(e).__name__))
             page.route("**/*",route_local)
             page.goto(origin+"/operations")
-            expect(page.locator("#cabinets")).to_contain_text("Тестовый")
+            expect(page.locator("#cabinets")).to_contain_text(label)
             expect(page.locator("#notifications")).to_contain_text("отклонил доступ")
             assert "confidential-fixture" not in page.locator("body").inner_text()
             page.get_by_role("link",name="Журнал действий").click()

@@ -12,11 +12,13 @@ import httpx
 from fastapi import Request
 from fastapi.responses import PlainTextResponse, RedirectResponse
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 
-from .access_control import landing, resolve
-from .models import EcomosAttempt, EcomosBinding, EcomosSession, User, UserAccessEvent, utcnow
+from .access_control import PRESETS, dump_profile, landing, resolve
+from .models import (EcomosAttempt, EcomosBinding, EcomosSession, User, UserAccessEvent,
+                     UserAccessProfile, utcnow)
 from .two_factor import lock_write
-from .user_auth import AUTH_COOKIE, ROLES, SESSION_HOURS, issue_session, revoke_token
+from .user_auth import AUTH_COOKIE, ROLES, SESSION_HOURS, hash_password, issue_session, revoke_token, users_exist
 
 CRM_HOST = "crm.ecom-group.ru"
 ECOMOS = "https://ecom-group.ru"
@@ -100,7 +102,36 @@ def exchange(code, verifier, secret):
         return response.json()
 
 
-def _finish(request, sessions, form, secret):
+def _account(db, team_id, external_id, auto_team):
+    binding = db.scalar(select(EcomosBinding).where(
+        EcomosBinding.team_id == team_id,
+        EcomosBinding.ecomos_user_id == external_id).with_for_update())
+    if binding is not None:
+        # Keep the owner's changes, including a disabled account or an empty profile.
+        return binding, db.get(User, binding.user_id, with_for_update=True)
+    if team_id != auto_team or not users_exist(db):
+        return None, None
+
+    login = f"ecomos-{team_id}-{external_id}"
+    # A name collision (including an unlinked profile) is never proof of identity.
+    if db.scalar(select(User.id).where(User.login == login)) is not None:
+        return None, None
+    salt, digest = hash_password(secrets.token_urlsafe(32))
+    user = User(login=login, display_name=f"EcomOS · {external_id}", role="employee",
+                password_salt=salt, password_hash=digest, active=True)
+    db.add(user)
+    db.flush()
+    binding = EcomosBinding(team_id=team_id, ecomos_user_id=external_id, user_id=user.id)
+    db.add_all([
+        binding,
+        UserAccessProfile(user_id=user.id, permissions_json=dump_profile(PRESETS["viewer"])),
+        UserAccessEvent(actor_user_id=user.id, subject_user_id=user.id, action="ecomos_create"),
+    ])
+    db.flush()  # resolve() must see the read-only profile even with autoflush disabled.
+    return binding, user
+
+
+def _finish(request, sessions, form, settings):
     allowed = request.headers.getlist("origin") == [ECOMOS]
     browser = _browser(request)
     with sessions() as db:
@@ -118,6 +149,7 @@ def _finish(request, sessions, form, secret):
     if (not attempt or not re.fullmatch(r"[A-Za-z0-9_-]{43}", state)
             or not hmac.compare_digest(attempt.state, state) or not code.strip()):
         return _error(400, "Запрос недействителен или устарел. Откройте CRM заново из EcomOS.")
+    secret = settings.crm_sso_secret.get_secret_value()
     if not secret:
         return _error(503, "Вход из EcomOS ещё не настроен. Обратитесь к администратору.")
     try:
@@ -130,12 +162,13 @@ def _finish(request, sessions, form, secret):
         return _error(403, "EcomOS не подтвердил команду или сотрудника.")
     with sessions() as db:
         lock_write(db)
-        match = db.execute(select(EcomosBinding, User).join(User, EcomosBinding.user_id == User.id).where(
-            EcomosBinding.team_id == attempt.team_id, EcomosBinding.ecomos_user_id == identity["user_id"],
-            User.active.is_(True), User.role.in_(ROLES)).with_for_update()).first()
-        if not match:
+        try:
+            binding, user = _account(db, attempt.team_id, identity["user_id"], settings.crm_sso_team_id)
+        except IntegrityError:
+            db.rollback()
+            return _error(409, "Не удалось связать профиль. Откройте CRM заново из EcomOS.")
+        if not user or not user.active or user.role not in ROLES:
             return _error(403, "Нет активной привязки сотрудника. Обратитесь к администратору CRM.")
-        binding, user = match
         owner, permissions, _, _ = resolve(db, user)
         if owner or user.two_factor_json is not None:
             return _error(403, "Для этой учётной записи требуется обычный вход в CRM.")
@@ -154,6 +187,6 @@ def _finish(request, sessions, form, secret):
     return response
 
 
-async def callback(request, sessions, secret):
+async def callback(request, sessions, settings):
     form = await _form(request) if request.headers.getlist("origin") == [ECOMOS] else {}
-    return await asyncio.to_thread(_finish, request, sessions, form, secret)
+    return await asyncio.to_thread(_finish, request, sessions, form, settings)

@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     # Server mode: the HTTPS address employees open, e.g. https://crm.example.ru (served by a local reverse proxy).
     public_origin: str = ""
     crm_sso_secret: SecretStr = Field(default=SecretStr(""), repr=False, exclude=True)
+    crm_sso_team_id: int | None = Field(default=None, gt=0, lt=2**63)
     server_secret_key_file: str = ""
     local_secret_directory: str = ""
     database_url: str = f"sqlite:///{(BASE_DIR / 'crm_chats.db').as_posix()}"

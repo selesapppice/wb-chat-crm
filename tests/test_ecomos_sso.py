@@ -88,8 +88,69 @@ def start(client):
     return {"state": params["state"][0], "code": "test-code+&/"}, params["code_challenge"][0]
 
 
+def test_first_team_login_creates_viewer_and_keeps_later_changes(login, monkeypatch):
+    client, sessions, _, _ = login
+    main.settings.crm_sso_team_id = 7
+    monkeypatch.setattr(sso, "exchange", lambda *_: {"team_id": 7, "user_id": 99, "role": "manager"})
+
+    def enter():
+        form, _ = start(client)
+        return client.post(sso.CALLBACK, data=form, headers=ORIGIN)
+
+    assert enter().status_code == 303
+    initial = client.get("/api/auth/me").json()["user"]
+    assert initial["login"] == "ecomos-7-99"
+    assert not initial["is_owner"]
+    assert set(initial["permissions"]) == {"chats", "analytics", "reports", "reports.all", "read_only"}
+    assert client.post("/api/chats/1/read", headers={"Origin": HOST}).status_code == 403
+    assert client.get("/api/auth/users").status_code == 403
+    assert client.get("/api/infrastructure/status").status_code == 403
+    assert client.get("/api/report-period.xlsx").status_code == 403
+    uid = initial["id"]
+    with sessions.begin() as db:
+        profile = db.get(UserAccessProfile, uid)
+        profile.permissions_json = '["reviews","read_only"]'
+    result = enter()
+    assert result.status_code == 303 and result.headers["location"] == "/workspace?section=reviews"
+    assert client.get("/api/auth/me").json()["user"]["id"] == uid
+    with sessions.begin() as db:
+        db.get(User, uid).active = False
+    assert enter().status_code == 403
+    assert client.get("/api/auth/me").status_code == 401
+    with sessions() as db:
+        assert len(db.scalars(select(User.id)).all()) == 3
+        assert db.scalars(select(EcomosBinding.user_id).where(EcomosBinding.ecomos_user_id == 99)).all() == [uid]
+        events = db.scalars(select(UserAccessEvent.action).where(UserAccessEvent.subject_user_id == uid)).all()
+        assert events.count("ecomos_create") == 1 and events.count("ecomos_login") == 2
+
+
+@pytest.mark.parametrize("reason", ["unset", "another-team", "collision", "wrong-team", "exchange-failed"])
+def test_no_auto_profile_without_verified_membership(login, monkeypatch, reason):
+    client, sessions, _, _ = login
+    main.settings.crm_sso_team_id = {"unset": None, "another-team": 8}.get(reason, 7)
+    if reason == "collision":
+        with sessions.begin() as db:
+            db.get(User, 1).login = "ecomos-7-99"
+
+    def exchange(*args):
+        if reason == "exchange-failed":
+            raise httpx.ReadTimeout("test")
+        return {"team_id": 8 if reason == "wrong-team" else 7, "user_id": 99}
+
+    monkeypatch.setattr(sso, "exchange", exchange)
+    form, _ = start(client)
+    result = client.post(sso.CALLBACK, data=form, headers=ORIGIN)
+    assert result.status_code == (502 if reason == "exchange-failed" else 403)
+    assert AUTH_COOKIE not in client.cookies
+    with sessions() as db:
+        assert set(db.scalars(select(User.id))) == {1, 2}
+        assert not db.scalar(select(EcomosBinding).where(EcomosBinding.ecomos_user_id == 99))
+        assert not db.scalar(select(UserAccessProfile))
+
+
 def test_login_uses_pkce_revokes_prior_session_and_keeps_permissions(login):
     client, sessions, old, calls = login
+    main.settings.crm_sso_team_id = 7
     form, challenge = start(client)
     with sessions() as db:
         attempt = db.scalar(select(EcomosAttempt))
@@ -114,6 +175,7 @@ def test_login_uses_pkce_revokes_prior_session_and_keeps_permissions(login):
             select(EcomosBinding.id).where(EcomosBinding.team_id == 7))
         principal = principal_for_token(db, token)
         assert principal.id == 1 and not principal.is_owner and not principal.can("manage_users")
+        assert principal.can("chats.send") and not principal.can("read_only")
     assert client.get("/api/auth/me").status_code == 200
     assert client.post("/api/auth/logout", headers=ORIGIN).status_code == 403
     assert client.post("/api/auth/logout", headers={"Origin": HOST}).status_code == 200
